@@ -175,8 +175,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: starling-preview-dylib-arm64-v8a
-          path: target/android/starling-*.apk
+          name: starsky-preview-dylib-arm64-v8a
+          path: target/android/StarSky-*.apk
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
@@ -190,8 +190,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           short=${GITHUB_SHA:0:10}
-          apk="$RUNNER_TEMP/starling-preview-nightly-$short-arm64-v8a.apk"
-          cp target/android/starling-*-arm64-v8a.apk "$apk"
+          apk="$RUNNER_TEMP/StarSky-preview-nightly-$short-arm64-v8a.apk"
+          cp target/android/StarSky-*-arm64-v8a.apk "$apk"
           gh release create "nightly-$short" "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "Starling Preview nightly $(date -u +%Y-%m-%d) · $short (native mods)" \
             --notes "Starling Preview built from $GITHUB_SHA with the game as Rust libraries ($PROFILE profile), so native mods from Horizon's catalog load beside it. arm64-v8a only."
