@@ -51,7 +51,7 @@ Connect directly to multiplayer servers running **Minecraft 1.20.2 through 26.3*
 - **App label:** `StarSky✨`
 - **Application ID:** `io.github.onekk.starsky` (`io.github.onekk.starsky.dev` / `.preview` for variants)
 - **Shared storage folder:** `StarSky` (`StarSkyDev` / `StarSkyPreview` for variants) — installs side-by-side with Starling or Horizon Android without conflicts.
-- **APK output:** `StarSky-0.9.0-arm64-v8a.apk`
+- **APK output:** `StarSky-0.9.1-arm64-v8a.apk`
 
 ### 6. Built-In Mag Book (Manga & PDF Reader, Toggleable)
 Native Rust rewrite of [OnekkYt/mag-book](https://github.com/OnekkYt/mag-book) integrated directly into the **StarSky✨ Launcher** and in-game:
@@ -97,7 +97,7 @@ Separate steps with `;` or newlines:
 
 Download the latest release from **[OnekkYt/StarSky Releases](https://github.com/OnekkYt/StarSky/releases)**.
 
-1. Download **`StarSky-0.9.0-arm64-v8a.apk`** (for most modern 64-bit Android phones; see [Android architectures](docs/android-armv7.md) for `armeabi-v7a`, `x86_64`, and `x86` notes).
+1. Download **`StarSky-0.9.1-arm64-v8a.apk`** (for most modern 64-bit Android phones; see [Android architectures](docs/android-armv7.md) for `armeabi-v7a`, `x86_64`, and `x86` notes).
 2. Open the APK on your phone and allow installing apps from your browser or file manager.
 3. Launch **StarSky✨** and sign in with a Microsoft account that owns Minecraft: Java Edition (or play offline; Ely.by and offline profiles are also supported — see [Android accounts](docs/android-accounts.md)).
 4. On first start, StarSky✨ downloads the official 26.3 files from Mojang and prepares them directly on your phone (no PC required).
@@ -150,7 +150,7 @@ python3 packaging/android/build_apk.py --profile quick
 
 The built APK lands at:
 ```text
-target/android/StarSky-0.9.0-arm64-v8a.apk
+target/android/StarSky-0.9.1-arm64-v8a.apk
 ```
 
 Useful build flags:
