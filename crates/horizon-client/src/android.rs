@@ -135,6 +135,34 @@ pub(crate) fn apply_display_settings(settings: &horizon_client::settings::Settin
     }
 }
 
+fn render_pdf_to_dir(
+    pdf_path: &Path,
+    out_dir: &Path,
+    max_page_height: u32,
+) -> Result<usize, String> {
+    let count = with_activity(|env, activity| {
+        let pdf = env.new_string(pdf_path.to_string_lossy().as_ref())?;
+        let out = env.new_string(out_dir.to_string_lossy().as_ref())?;
+        env.call_method(
+            activity,
+            "renderPdfToDir",
+            "(Ljava/lang/String;Ljava/lang/String;I)I",
+            &[
+                jni::objects::JValue::Object(&pdf),
+                jni::objects::JValue::Object(&out),
+                jni::objects::JValue::Int(max_page_height as i32),
+            ],
+        )?
+        .i()
+    })
+    .ok_or_else(|| "Android PdfRenderer bridge unavailable".to_owned())?;
+    if count <= 0 {
+        Err("Failed to render PDF (may be corrupted or password-protected).".to_owned())
+    } else {
+        Ok(count as usize)
+    }
+}
+
 /// The platform hooks (horizon_client::platform): StarlingActivity's public methods.
 fn open_folder(dir: &Path) -> bool {
     with_activity(|env, activity| {
@@ -634,6 +662,7 @@ const PLAYER_FILES: &[&str] = &[
     "horizon-player.txt",
     "horizon.txt",
     "horizon-macros.json",
+    "mangabook",
     "touch-layout.json",
     "options.txt",
 ];
@@ -651,6 +680,7 @@ const NO_MEDIA: &[&str] = &[
     "assets",
     "downloads",
     "skins",
+    "mangabook",
 ];
 
 /// Keeps a game folder's images out of the phone's gallery (and the photo pickers that read
@@ -1614,6 +1644,7 @@ pub fn main(
     horizon_protocol::set_name_servers(dns_servers);
     let _ = ARGS.set(args.clone());
     let _ = APP.set(app);
+    horizon_client::magbook::register_pdf_renderer(render_pdf_to_dir);
     if !in_game {
         // The launcher's log is its own, so the game's last one stays for the diagnostics.
         logging::init(&private.join("launcher"), "Launcher");

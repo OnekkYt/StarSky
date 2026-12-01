@@ -299,7 +299,7 @@ impl Game<'_> {
                     1024,
                     SUGGEST | MULTILINE,
                 ),
-                BookScreen::View { .. } => return None,
+                BookScreen::View { .. } | BookScreen::MagBook(_) => return None,
             },
             "command" => {
                 let b = self.command_box()?;

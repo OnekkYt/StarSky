@@ -44,6 +44,7 @@ final class GameFolder {
             "horizon-player.txt",
             "horizon.txt",
             "horizon-macros.json",
+            "mangabook",
             "touch-layout.json",
             "options.txt");
 

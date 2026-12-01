@@ -4022,12 +4022,17 @@ impl Game<'_> {
             C::CustomPayload(p) if p.channel == horizon_protocol::passage_sync::CHANNEL => {
                 self.remote_passage_sync(&p.data);
             }
+            // Integrated Mag Book Fabric/Paper companion protocol (`mangabook:*`).
+            C::CustomPayload(p) if horizon_client::magbook::net::is_channel(&p.channel) => {
+                self.handle_magbook_payload(&p.channel, &p.data);
+            }
             // PingDebugMonitor.onPongReceived.
             C::PongResponse(p) => {
                 let delay = self.debug_millis() - p.time;
                 self.debug_charts.ping.log(delay);
             }
             C::Login(p) => {
+                self.extras.magbook.reset_connection();
                 // A client's parts, from the tags it plays with.
                 if let Err(e) = self.resolve_parts() {
                     log::warn!("Horizon: {e}");

@@ -53,6 +53,12 @@ Connect directly to multiplayer servers running **Minecraft 1.20.2 through 26.3*
 - **Shared storage folder:** `StarSky` (`StarSkyDev` / `StarSkyPreview` for variants) — installs side-by-side with Starling or Horizon Android without conflicts.
 - **APK output:** `StarSky-0.9.0-arm64-v8a.apk`
 
+### 6. Built-In Mag Book (Manga & PDF Reader, Toggleable)
+Native Rust rewrite of [OnekkYt/mag-book](https://github.com/OnekkYt/mag-book) integrated directly into the **StarSky✨ Launcher** and in-game:
+- **Launcher Mag Book tab:** import `.cbz`, `.zip`, `.pdf` (via Android's native `PdfRenderer`), or image files directly from your phone, batch-convert with RTL/LTR, 2-Page/1-Page, smart tall-strip webtoon splitting, 2-page spread splitting, and margin trimming, sync to the Cloud Backend, or read in full HD right inside the launcher.
+- **In-game HD Reader & Zero-Plugin Multiplayer:** right-clicking any `[Mag Book]` Written Book opens the full-resolution HD reader (hold **Shift + Right-click** or tap **Vanilla** for the Unicode Braille view), streams missing HD pages from the Cloud Backend, and speaks the `mangabook:*` Fabric/Paper companion protocol.
+- **Can be disabled anytime:** toggle **Enable Mag Book** or **Mag Book Cloud Sync** under **Launcher → Settings → Experimental Stuff** (or `/magbook disable` / `/magbook enable` in-game).
+
 ---
 
 ## Macros & client commands
@@ -62,6 +68,13 @@ All client commands below are handled locally by StarSky✨ before anything is s
 | Command | Description |
 | --- | --- |
 | `/fullbright` or `/fb` | Toggle Fullbright on/off |
+| `/magbook` (`/mb`) | Open the in-game Mag Book Library |
+| `/magbook read <name>` | Open a book in the full-resolution HD reader |
+| `/magbook give <name>` | Write a library book to hotbar Book & Quill(s) (or add Written Book in singleplayer) |
+| `/magbook create <path>` | Convert a `.cbz`, `.zip`, `.pdf`, folder, or image and bind it |
+| `/magbook import` | Batch-convert everything in `mangabook/import/` |
+| `/magbook backend [url\|on\|off]` | View or configure the Mag Book Cloud Backend URL |
+| `/magbook enable` / `disable` | Enable or disable Mag Book integration |
 | `/macro list` | List all saved macros and their repeat intervals |
 | `/macro run <name>` | Trigger a macro (or toggle a repeating macro) |
 | `/macro add <name> <commands>` | Save a new macro (separate multiple steps with `;`) |

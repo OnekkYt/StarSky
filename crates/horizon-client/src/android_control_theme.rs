@@ -176,11 +176,22 @@ struct Cached {
     left: f32,
     top: f32,
 }
+#[derive(Clone, Copy)]
+struct ImageSlot {
+    ax: u32,
+    ay: u32,
+    max_w: u32,
+    max_h: u32,
+    revision: u64,
+    w: u32,
+    h: u32,
+}
 /// Glyphs and corner masks rasterized into the atlas region `horizon/ui-text`.
 struct Cache {
     fonts: Fonts,
     entries: HashMap<Key, Cached>,
     images: HashMap<String, Rect>,
+    slots: HashMap<String, ImageSlot>,
     generation: u64,
     pending: Vec<crate::font::Patch>,
     glyph_scratch: Vec<(f32, f32, Rect)>,
@@ -205,6 +216,7 @@ fn with_cache<R>(atlas: &HudAtlas, f: impl FnOnce(&mut Cache) -> R) -> R {
             fonts: Fonts::load(),
             entries: HashMap::with_capacity(512),
             images: HashMap::with_capacity(64),
+            slots: HashMap::with_capacity(8),
             generation: crate::ui_theme::ui_generation(atlas),
             pending: Vec::with_capacity(64),
             glyph_scratch: Vec::with_capacity(128),
@@ -215,6 +227,7 @@ fn with_cache<R>(atlas: &HudAtlas, f: impl FnOnce(&mut Cache) -> R) -> R {
             cache.atlas = id;
             cache.entries.clear();
             cache.images.clear();
+            cache.slots.clear();
             cache.generation = generation;
             cache.pending.clear();
         }
@@ -750,6 +763,64 @@ impl Cache {
         self.images.insert(key.to_owned(), rect);
         Some(rect)
     }
+
+    #[allow(clippy::too_many_arguments)]
+    fn image_slot(
+        &mut self,
+        atlas: &HudAtlas,
+        slot_key: &str,
+        max_w: u32,
+        max_h: u32,
+        revision: u64,
+        w: u32,
+        h: u32,
+        rgba: &[u8],
+    ) -> Option<Rect> {
+        if w == 0 || h == 0 || w > max_w || h > max_h || rgba.len() != (w * h * 4) as usize {
+            return None;
+        }
+        let mut slot = match self.slots.get(slot_key).copied() {
+            Some(existing) if existing.max_w >= max_w && existing.max_h >= max_h => existing,
+            _ => {
+                let (x, y, region) = self.place(atlas, max_w, max_h)?;
+                let ax = (region.u0 * atlas.width as f32).round() as u32 + x;
+                let ay = (region.v0 * atlas.height as f32).round() as u32 + y;
+                let created = ImageSlot {
+                    ax,
+                    ay,
+                    max_w,
+                    max_h,
+                    revision: 0,
+                    w: 0,
+                    h: 0,
+                };
+                self.slots.insert(slot_key.to_owned(), created);
+                created
+            }
+        };
+        if slot.revision != revision || slot.w != w || slot.h != h {
+            self.pending.push(crate::font::Patch {
+                x: slot.ax,
+                y: slot.ay,
+                width: w,
+                height: h,
+                rgba: rgba.to_vec(),
+            });
+            slot.revision = revision;
+            slot.w = w;
+            slot.h = h;
+            self.slots.insert(slot_key.to_owned(), slot);
+        }
+        let (aw, ah) = (atlas.width as f32, atlas.height as f32);
+        Some(Rect {
+            u0: slot.ax as f32 / aw,
+            v0: slot.ay as f32 / ah,
+            u1: (slot.ax + w) as f32 / aw,
+            v1: (slot.ay + h) as f32 / ah,
+            w,
+            h,
+        })
+    }
 }
 
 /// One frame of design-system drawing, in dp: the
@@ -1150,6 +1221,39 @@ impl<'a> Ui<'a> {
     ) -> bool {
         let atlas = self.atlas;
         let Some(rect) = with_cache(atlas, |c| c.image(atlas, key, w, h, rgba)) else {
+            return false;
+        };
+        let (x0, y0, x1, y1) = (
+            self.px_x(x),
+            self.px_y(y),
+            self.px_x(x + dw),
+            self.px_y(y + dh),
+        );
+        self.emit_clipped_uv(x0, y0, x1, y1, rect.u0, rect.v0, rect.u1, rect.v1, u32::MAX);
+        true
+    }
+
+    /// Draw a full-bleed RGBA image (`w x h`) into a reusable fixed-capacity atlas slot
+    /// (`max_w x max_h`) keyed by `slot_key`; updates pixels in-place when `revision` changes.
+    #[allow(clippy::too_many_arguments)]
+    pub fn image_slot(
+        &mut self,
+        slot_key: &str,
+        max_w: u32,
+        max_h: u32,
+        revision: u64,
+        w: u32,
+        h: u32,
+        rgba: &[u8],
+        x: f32,
+        y: f32,
+        dw: f32,
+        dh: f32,
+    ) -> bool {
+        let atlas = self.atlas;
+        let Some(rect) = with_cache(atlas, |c| {
+            c.image_slot(atlas, slot_key, max_w, max_h, revision, w, h, rgba)
+        }) else {
             return false;
         };
         let (x0, y0, x1, y1) = (

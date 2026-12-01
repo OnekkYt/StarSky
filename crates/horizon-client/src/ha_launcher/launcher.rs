@@ -8,6 +8,8 @@ mod chooser;
 mod gesture;
 #[path = "login.rs"]
 mod login;
+#[path = "magbook_page.rs"]
+mod magbook_page;
 #[path = "launcher_pages.rs"]
 mod pages;
 #[path = "wardrobe.rs"]
@@ -61,6 +63,7 @@ pub(super) struct Launcher {
     setup_destination_open: bool,
     login: login::Login,
     wardrobe: wardrobe::Wardrobe,
+    pub(super) magbook: magbook_page::MagBookUi,
     pub(super) launching: bool,
     pub(super) launch_pending_tick: bool,
     pub(super) diagnostics_modal_open: bool,
@@ -179,6 +182,7 @@ impl Launcher {
         wardrobe.open(&catalog.config.name, &catalog.config.microsoft_client_id);
         Self {
             wardrobe,
+            magbook: Default::default(),
             home,
             app_version: crate::android::app_version()
                 .map_or_else(String::new, |(version, _)| version),
@@ -370,6 +374,9 @@ impl Launcher {
             self.login.hide();
         } else if self.chooser.take().is_some() {
             // Back dismisses the current dialog, including the exit question.
+        } else if self.catalog.page == Page::MagBook && self.magbook.is_reading() {
+            let game_home = self.catalog.config.game_home(&self.home);
+            self.magbook.close_reader(&game_home);
         } else if self.catalog.page == Page::Installed
             && self.catalog.installed_sub_tab
                 == crate::ha_launcher::catalog::InstalledSubTab::FileManager
@@ -668,12 +675,21 @@ impl ApplicationHandler for Launcher {
         }
         self.catalog.poll(&self.home);
         self.wardrobe.poll();
+        let mb_home = self.catalog.config.game_home(&self.home);
+        self.magbook.poll(&mb_home);
         if let Some(notice) = crate::ha_launcher::documents::poll() {
             self.wardrobe.reload();
-            self.catalog.status = notice.text;
-            if notice.changed {
-                self.catalog.refresh(&self.home);
-                self.catalog.show_installed(notice.kind);
+            if self.catalog.page == Page::MagBook {
+                self.magbook.status = notice.text.clone();
+                if notice.changed {
+                    self.magbook.refresh(&mb_home);
+                }
+            } else {
+                self.catalog.status = notice.text;
+                if notice.changed {
+                    self.catalog.refresh(&self.home);
+                    self.catalog.show_installed(notice.kind);
+                }
             }
         }
         for result in crate::ha_launcher::gallery::poll() {
@@ -695,6 +711,7 @@ impl ApplicationHandler for Launcher {
         let frame_ms = if self.worker.is_some()
             || self.launching
             || self.catalog.busy()
+            || self.magbook.is_busy()
             || self.drag.is_some()
             || self.login.pending()
             || self.control_editor.is_some()

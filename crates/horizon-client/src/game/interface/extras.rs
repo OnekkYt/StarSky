@@ -2,6 +2,8 @@
 //! (`native_minimap`: its tiles, image and HUD) and zoom (`native_zoom`) on the camera; clicks
 //! and frame times for mods (`native_clicks`, `native_frame_rate`).
 //! Each hook does nothing while its extra is off and no mod uses it.
+#[path = "extras/magbook.rs"]
+pub(in crate::game) mod magbook;
 #[path = "extras/mouse_tweaks.rs"]
 pub(in crate::game) mod mouse_tweaks;
 #[path = "extras/reconnect.rs"]
@@ -39,6 +41,8 @@ pub(super) struct ExtrasState {
     pub(super) macros: Option<MacroStore>,
     /// Non-blocking step & repeat runner for active macros.
     pub(super) macro_runner: MacroRunner,
+    /// Integrated Mag Book HD reader, cloud sync, and companion protocol state.
+    pub(in crate::game) magbook: magbook::MagBookGameState,
 }
 /// CPU time the minimap's tiles may take per frame.
 const MINIMAP_BUDGET: Duration = Duration::from_micros(300);
@@ -71,6 +75,7 @@ impl Game<'_> {
         if !playing {
             self.extras.mouse = [false; 2];
         }
+        self.tick_magbook();
         if self.title.is_some() || self.player.is_none() {
             if self.extras.macro_runner.stop_all() {
                 self.sync_macro_ui();
@@ -165,9 +170,7 @@ impl Game<'_> {
         commands: String,
         repeat_ms: u32,
     ) -> MacroEntry {
-        let entry = self
-            .ensure_macros()
-            .upsert(id, name, commands, repeat_ms);
+        let entry = self.ensure_macros().upsert(id, name, commands, repeat_ms);
         self.ensure_macros().save();
         // Keep any pinned HUD button label in sync with the edited macro name.
         #[cfg(target_os = "android")]
@@ -245,10 +248,7 @@ impl Game<'_> {
                 self.mobile.controls.settings.custom_buttons.push(btn);
                 let _ = self.mobile.controls.settings.save();
                 self.settings.touch = self.mobile.controls.settings.clone();
-                self.send_overlay_message(Text::literal(format!(
-                    "Pinned '{}' to HUD",
-                    entry.name
-                )));
+                self.send_overlay_message(Text::literal(format!("Pinned '{}' to HUD", entry.name)));
             }
             self.sync_macro_ui();
         }
@@ -299,7 +299,13 @@ impl Game<'_> {
             token
         };
         if let Some(key) = horizon_client::keybinds::key_code(resolved) {
-            let _ = self.mapped_key(key, true, false, key, horizon_client::held::Source::Keyboard);
+            let _ = self.mapped_key(
+                key,
+                true,
+                false,
+                key,
+                horizon_client::held::Source::Keyboard,
+            );
             let _ = self.mapped_key(
                 key,
                 false,
@@ -324,6 +330,14 @@ impl Game<'_> {
         };
         if cmd.eq_ignore_ascii_case("fullbright") || cmd.eq_ignore_ascii_case("fb") {
             self.toggle_fullbright();
+            return true;
+        }
+        if cmd.eq_ignore_ascii_case("magbook")
+            || cmd.eq_ignore_ascii_case("mangabook")
+            || cmd.eq_ignore_ascii_case("mb")
+        {
+            let rest_args = rest[cmd.len()..].trim();
+            self.handle_magbook_command(rest_args);
             return true;
         }
         if !cmd.eq_ignore_ascii_case("macro") && !cmd.eq_ignore_ascii_case("macros") {
@@ -364,25 +378,16 @@ impl Game<'_> {
             }
             "add" => {
                 let Some(name) = parts.next() else {
-                    self.system_message(Text::literal(
-                        "Usage: /macro add <name> <commands...>",
-                    ));
+                    self.system_message(Text::literal("Usage: /macro add <name> <commands...>"));
                     return true;
                 };
                 let commands = parts.collect::<Vec<_>>().join(" ");
                 if commands.is_empty() {
-                    self.system_message(Text::literal(
-                        "Usage: /macro add <name> <commands...>",
-                    ));
+                    self.system_message(Text::literal("Usage: /macro add <name> <commands...>"));
                     return true;
                 }
                 let existing_id = self.ensure_macros().find(name).map(|m| m.id.clone());
-                let saved = self.save_macro(
-                    existing_id.as_deref(),
-                    name.to_owned(),
-                    commands,
-                    0,
-                );
+                let saved = self.save_macro(existing_id.as_deref(), name.to_owned(), commands, 0);
                 self.system_message(Text::literal(format!(
                     "Saved macro '{}': {}",
                     saved.name, saved.commands

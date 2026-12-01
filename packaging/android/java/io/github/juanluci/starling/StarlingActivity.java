@@ -1079,6 +1079,65 @@ public class StarlingActivity extends NativeActivity {
         }
     }
 
+    /** Renders a PDF file into PNG pages inside outDir using Android's built-in PdfRenderer. */
+    public int renderPdfToDir(String pdfPath, String outDir, int maxPageHeight) {
+        int limit = Math.max(256, Math.min(2048, maxPageHeight));
+        File inFile = new File(pdfPath);
+        File outFolder = new File(outDir);
+        if (!inFile.isFile()) return -1;
+        if (!outFolder.exists() && !outFolder.mkdirs()) return -1;
+        android.os.ParcelFileDescriptor pfd = null;
+        android.graphics.pdf.PdfRenderer renderer = null;
+        try {
+            pfd = android.os.ParcelFileDescriptor.open(
+                    inFile, android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+            renderer = new android.graphics.pdf.PdfRenderer(pfd);
+            int count = renderer.getPageCount();
+            for (int i = 0; i < count; i++) {
+                android.graphics.pdf.PdfRenderer.Page page = renderer.openPage(i);
+                try {
+                    int pw = Math.max(1, page.getWidth());
+                    int ph = Math.max(1, page.getHeight());
+                    float scale = Math.min((float) limit / (float) ph, (float) limit / (float) pw);
+                    if (scale < 1.0f) {
+                        scale = Math.max(scale, 0.5f);
+                    } else {
+                        scale = Math.min(scale, 3.0f);
+                    }
+                    int bw = Math.max(1, Math.round(pw * scale));
+                    int bh = Math.max(1, Math.round(ph * scale));
+                    android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(
+                            bw, bh, android.graphics.Bitmap.Config.ARGB_8888);
+                    try {
+                        android.graphics.Canvas canvas = new android.graphics.Canvas(bmp);
+                        canvas.drawColor(android.graphics.Color.WHITE);
+                        page.render(bmp, null, null,
+                                android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                        File out = new File(outFolder,
+                                String.format(java.util.Locale.ROOT, "page_%04d.png", i + 1));
+                        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
+                            bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 95, fos);
+                        }
+                    } finally {
+                        bmp.recycle();
+                    }
+                } finally {
+                    page.close();
+                }
+            }
+            return count;
+        } catch (Throwable e) {
+            return -1;
+        } finally {
+            if (renderer != null) {
+                try { renderer.close(); } catch (Throwable ignored) {}
+            }
+            if (pfd != null) {
+                try { pfd.close(); } catch (Throwable ignored) {}
+            }
+        }
+    }
+
     @SuppressWarnings("deprecation")
     private void hideSystemBars() {
         if (Build.VERSION.SDK_INT >= 30) {

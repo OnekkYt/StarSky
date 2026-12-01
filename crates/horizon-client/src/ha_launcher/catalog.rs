@@ -125,6 +125,10 @@ pub struct Config {
     pub via_mode: String,
     #[serde(default)]
     pub via_accept_older_clients: bool,
+    #[serde(default = "default_true")]
+    pub magbook_enabled: bool,
+    #[serde(default = "default_true")]
+    pub magbook_cloud_enabled: bool,
     #[serde(default)]
     pub disable_launcher_animations: bool,
     #[serde(default)]
@@ -280,6 +284,14 @@ impl Config {
         if let Some(saved_lan) = crate::via::saved_accept_older_clients_in(&game) {
             config.via_accept_older_clients = saved_lan;
         }
+        if let Some(saved_mb) = crate::magbook::saved_enabled_in(&game) {
+            config.magbook_enabled = saved_mb;
+        } else if value.get("magbook_enabled").is_none() {
+            config.magbook_enabled = true;
+        }
+        if value.get("magbook_cloud_enabled").is_none() {
+            config.magbook_cloud_enabled = crate::magbook::load_cloud_config(&game).cloud_enabled;
+        }
         config
     }
     pub fn save(&self, home: &Path) -> Result<(), String> {
@@ -430,6 +442,8 @@ impl Config {
             .unwrap_or(horizon_protocol::adapter::ViaMode::Auto);
         crate::via::set_mode_in(&game, via);
         crate::via::set_accept_older_clients_in(&game, self.via_accept_older_clients);
+        crate::magbook::set_enabled_in(&game, self.magbook_enabled);
+        crate::magbook::set_cloud_enabled(&game, self.magbook_cloud_enabled);
     }
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -439,19 +453,27 @@ pub enum Page {
     Packs,
     Shaders,
     Installed,
+    MagBook,
     Settings,
     Skins,
 }
 impl Page {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Play,
         Self::Mods,
         Self::Packs,
         Self::Shaders,
         Self::Installed,
+        Self::MagBook,
         Self::Settings,
         Self::Skins,
     ];
+    pub fn visible(magbook_enabled: bool) -> Vec<Self> {
+        Self::ALL
+            .into_iter()
+            .filter(|&p| magbook_enabled || p != Self::MagBook)
+            .collect()
+    }
     pub fn name(self) -> &'static str {
         match self {
             Self::Play => "Play",
@@ -459,6 +481,7 @@ impl Page {
             Self::Packs => "Resource Pack",
             Self::Shaders => "Shaders",
             Self::Installed => "Installed",
+            Self::MagBook => "Mag Book",
             Self::Settings => "Settings",
             Self::Skins => "Skins",
         }

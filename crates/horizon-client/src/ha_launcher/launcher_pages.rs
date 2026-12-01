@@ -351,6 +351,26 @@ pub(super) enum Action {
     ViaModePrev,
     ViaModeNext,
     ToggleViaOlderClients,
+    ToggleMagBookEnabled,
+    ToggleMagBookCloud,
+    // Mag Book launcher page & HD reader actions
+    MagBookImportFile,
+    MagBookConvertImport,
+    MagBookRefresh,
+    MagBookOptRtl,
+    MagBookOptSpread,
+    MagBookOptTall,
+    MagBookOptWide,
+    MagBookOptTrim,
+    MagBookRead(usize),
+    MagBookCloudSync(usize),
+    MagBookDelete(usize),
+    MagBookCloseReader,
+    MagBookReaderNav(i8),
+    MagBookReaderSpread,
+    MagBookReaderRtl,
+    MagBookReaderTheme,
+    MagBookReaderZoom(i32),
     // Controls & Control Editor actions
     OpenControlEditor,
     CloseControlEditor,
@@ -807,6 +827,7 @@ fn page_icon(page: Page) -> Icon {
         Page::Packs => Icon::Packs,
         Page::Shaders => Icon::Shaders,
         Page::Installed => Icon::Installed,
+        Page::MagBook => Icon::FileText,
         Page::Settings => Icon::Settings,
         Page::Skins => Icon::Installed,
     }
@@ -1246,9 +1267,11 @@ impl Launcher {
             my3_border(),
         );
         let nav_start_y = 62.0;
-        let nav_step = ((h - nav_start_y - 14.0) / 6.0).clamp(36.0, 48.0);
-        let nav_h = (nav_step - 5.0).clamp(32.0, 41.0);
-        let selected_idx = Page::ALL
+        let visible_pages = Page::visible(self.catalog.config.magbook_enabled);
+        let nav_step =
+            ((h - nav_start_y - 14.0) / visible_pages.len().max(1) as f32).clamp(32.0, 46.0);
+        let nav_h = (nav_step - 5.0).clamp(28.0, 40.0);
+        let selected_idx = visible_pages
             .iter()
             .position(|p| *p == self.catalog.page)
             .unwrap_or(0);
@@ -1277,7 +1300,7 @@ impl Launcher {
             my3_nav_active(),
         );
 
-        for (i, page) in Page::ALL.iter().enumerate() {
+        for (i, page) in visible_pages.iter().enumerate() {
             let nx = 10.0;
             let ny = nav_start_y + i as f32 * nav_step;
             let nw = sidebar_w - 20.0;
@@ -1531,6 +1554,24 @@ impl Launcher {
             );
             self.list_view = Some(self.wardrobe.view);
             self.catalog.scroll = self.catalog.scroll.min(self.wardrobe.view[2]);
+        } else if page == Page::MagBook {
+            let game_home = self.catalog.config.game_home(&self.home);
+            self.magbook.draw(
+                &mut ui,
+                &mut self.targets,
+                &mut self.list_targets,
+                &game_home,
+                self.catalog.scroll,
+                content_x,
+                content_w,
+                62.0 + slide_y,
+            );
+            self.list_view = if self.magbook.is_reading() {
+                None
+            } else {
+                Some(self.magbook.view)
+            };
+            self.catalog.scroll = self.catalog.scroll.min(self.magbook.view[2]);
         } else if page.is_catalog() {
             let header_y = 62.0 + slide_y;
             ui.text(
@@ -5244,7 +5285,12 @@ impl Launcher {
                 } else {
                     "Native 26.3".to_owned()
                 };
-                let count = 13;
+                let magbook_badge = if c.magbook_enabled {
+                    "Enabled"
+                } else {
+                    "Disabled"
+                };
+                let count = 16;
                 let max_scroll = (count as f32 * step_y - (list_bottom - list_top)).max(0.0);
                 self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
                 self.list_view = Some([list_top, list_bottom, max_scroll]);
@@ -5259,7 +5305,22 @@ impl Launcher {
                     "Balanced Default"
                 };
 
-                let rows: [(&str, &str, SettingControl<'_>); 13] = [
+                let rows: [(&str, &str, SettingControl<'_>); 16] = [
+                    (
+                        "MAG BOOK (MANGA & PDF READER)",
+                        "Convert .cbz, .zip, .pdf & images into HD books; disable to hide launcher tab & in-game hooks",
+                        SettingControl::SectionHeader(magbook_badge, Icon::FileText),
+                    ),
+                    (
+                        "Enable Mag Book",
+                        "Turns on the Mag Book launcher page, /magbook commands, and HD Written Book reader",
+                        SettingControl::Toggle(c.magbook_enabled, Action::ToggleMagBookEnabled),
+                    ),
+                    (
+                        "Mag Book Cloud Sync",
+                        "Uploads and streams HD pages via the Mag Book Cloud Backend on unmodded servers",
+                        SettingControl::Toggle(c.magbook_cloud_enabled, Action::ToggleMagBookCloud),
+                    ),
                     (
                         "VIAVERSION PROTOCOL TRANSLATOR (1.20.2 - 26.3)",
                         "Join older servers or accept older LAN clients natively in Rust without a proxy",
@@ -5739,7 +5800,8 @@ impl Launcher {
                 self.catalog.config.via_mode = next.as_config_value().to_owned();
                 self.catalog.config.save(&self.home)?;
                 self.catalog.config.apply_experimental_to_game(&self.home);
-                self.catalog.status = format!("ViaVersion protocol set to {}.", next.display_label());
+                self.catalog.status =
+                    format!("ViaVersion protocol set to {}.", next.display_label());
             }
             Some(Action::ToggleViaOlderClients) => {
                 self.catalog.config.via_accept_older_clients =
@@ -5752,6 +5814,103 @@ impl Launcher {
                     "LAN ViaBackwards disabled (native 26.3 clients only)."
                 }
                 .into();
+            }
+            Some(Action::ToggleMagBookEnabled) => {
+                self.catalog.config.magbook_enabled = !self.catalog.config.magbook_enabled;
+                if !self.catalog.config.magbook_enabled && self.catalog.page == Page::MagBook {
+                    self.catalog.page = Page::Play;
+                }
+                self.catalog.config.save(&self.home)?;
+                self.catalog.config.apply_experimental_to_game(&self.home);
+                self.catalog.status = if self.catalog.config.magbook_enabled {
+                    "Mag Book enabled in launcher and in-game."
+                } else {
+                    "Mag Book disabled (launcher tab hidden and in-game hooks turned off)."
+                }
+                .into();
+            }
+            Some(Action::ToggleMagBookCloud) => {
+                self.catalog.config.magbook_cloud_enabled =
+                    !self.catalog.config.magbook_cloud_enabled;
+                self.catalog.config.save(&self.home)?;
+                self.catalog.config.apply_experimental_to_game(&self.home);
+                self.catalog.status = if self.catalog.config.magbook_cloud_enabled {
+                    "Mag Book Cloud Sync enabled."
+                } else {
+                    "Mag Book Cloud Sync disabled (local library only)."
+                }
+                .into();
+            }
+            Some(Action::MagBookImportFile) => {
+                let game_home = self.catalog.config.game_home(&self.home);
+                self.magbook.import_file(&game_home);
+            }
+            Some(Action::MagBookConvertImport) => {
+                let game_home = self.catalog.config.game_home(&self.home);
+                let author = if self.catalog.config.name.trim().is_empty() {
+                    "Player".to_owned()
+                } else {
+                    self.catalog.config.name.clone()
+                };
+                self.magbook.convert_import_folder(game_home, author);
+            }
+            Some(Action::MagBookRefresh) => {
+                let game_home = self.catalog.config.game_home(&self.home);
+                self.magbook.refresh(&game_home);
+                self.magbook.status = format!(
+                    "Library refreshed ({} book(s), {} queued in import/).",
+                    self.magbook.books.len(),
+                    self.magbook.import_count
+                );
+            }
+            Some(Action::MagBookOptRtl) => self.magbook.opt_rtl = !self.magbook.opt_rtl,
+            Some(Action::MagBookOptSpread) => self.magbook.opt_spread = !self.magbook.opt_spread,
+            Some(Action::MagBookOptTall) => {
+                self.magbook.opt_split_tall = !self.magbook.opt_split_tall;
+            }
+            Some(Action::MagBookOptWide) => {
+                self.magbook.opt_split_wide = !self.magbook.opt_split_wide;
+            }
+            Some(Action::MagBookOptTrim) => {
+                self.magbook.opt_trim_margins = !self.magbook.opt_trim_margins;
+            }
+            Some(Action::MagBookRead(idx)) => {
+                if let Some(book_id) = self.magbook.books.get(idx).map(|b| b.book_id.clone()) {
+                    let game_home = self.catalog.config.game_home(&self.home);
+                    self.magbook.open_book(&game_home, &book_id);
+                }
+            }
+            Some(Action::MagBookCloudSync(idx)) => {
+                if let Some(book_id) = self.magbook.books.get(idx).map(|b| b.book_id.clone()) {
+                    let game_home = self.catalog.config.game_home(&self.home);
+                    self.magbook.sync_book_to_cloud(game_home, book_id);
+                }
+            }
+            Some(Action::MagBookDelete(idx)) => {
+                if let Some(book_id) = self.magbook.books.get(idx).map(|b| b.book_id.clone()) {
+                    let game_home = self.catalog.config.game_home(&self.home);
+                    self.magbook.delete_book(&game_home, &book_id);
+                }
+            }
+            Some(Action::MagBookCloseReader) => {
+                let game_home = self.catalog.config.game_home(&self.home);
+                self.magbook.close_reader(&game_home);
+            }
+            Some(Action::MagBookReaderNav(dir)) => {
+                let game_home = self.catalog.config.game_home(&self.home);
+                self.magbook.reader_nav(&game_home, dir);
+            }
+            Some(Action::MagBookReaderSpread) => {
+                let game_home = self.catalog.config.game_home(&self.home);
+                self.magbook.reader_toggle_spread(&game_home);
+            }
+            Some(Action::MagBookReaderRtl) => {
+                let game_home = self.catalog.config.game_home(&self.home);
+                self.magbook.reader_toggle_rtl(&game_home);
+            }
+            Some(Action::MagBookReaderTheme) => self.magbook.reader_toggle_theme(),
+            Some(Action::MagBookReaderZoom(pct_delta)) => {
+                self.magbook.reader_zoom(pct_delta as f32 / 100.0);
             }
             Some(Action::ToggleFastChunkUpload) => {
                 self.catalog.config.fast_chunk_upload = !self.catalog.config.fast_chunk_upload;
@@ -6246,6 +6405,9 @@ impl Launcher {
                         &self.catalog.config.name,
                         &self.catalog.config.microsoft_client_id,
                     );
+                } else if page == Page::MagBook {
+                    let game_home = self.catalog.config.game_home(&self.home);
+                    self.magbook.refresh(&game_home);
                 }
                 self.catalog.editing = None;
                 self.catalog.project_modal = None;

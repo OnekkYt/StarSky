@@ -72,6 +72,7 @@ pub(super) enum BookScreen {
         page: usize,
         lectern: Option<(i32, i32, i32)>,
     },
+    MagBook(Box<super::extras::magbook::MagBookScreen>),
 }
 impl BookScreen {
     fn begin_signing(&mut self) {
@@ -97,6 +98,7 @@ impl BookScreen {
                 lectern: Some(_), ..
             } => "lectern",
             Self::View { .. } => "book_view",
+            Self::MagBook(_) => "magbook",
         }
     }
 }
@@ -243,8 +245,13 @@ impl Game<'_> {
                 self.guest_packets
                     .push(C::OpenBook(play::OpenBook { hand }));
             }
-        } else if let Some(screen) = self.book_screen(stack) {
-            self.open_book(screen);
+        } else {
+            let stack_clone = stack.clone();
+            let intercepted = written
+                && self.try_intercept_written_book(&stack_clone, view_pages(stack_clone.data()));
+            if !intercepted && let Some(screen) = self.book_screen(&stack_clone) {
+                self.open_book(screen);
+            }
         }
         // WritableBookItem.use / WrittenBookItem.use count every open.
         self.award_stat("used", &stack.item, 1);
@@ -344,27 +351,34 @@ impl Game<'_> {
     /// `ClientPacketListener.handleOpenBook`: the written book in that hand.
     pub(super) fn remote_open_book(&mut self, hand: i32) {
         let hand = if hand == 1 { Hand::Off } else { Hand::Main };
-        let screen = self.with_hand(hand, |g| {
-            let stack = g.held().filter(|s| &*s.item == "minecraft:written_book")?;
-            g.book_screen(&stack.clone())
+        let stack = self.with_hand(hand, |g| {
+            g.held()
+                .filter(|s| &*s.item == "minecraft:written_book")
+                .cloned()
         });
-        if let Some(screen) = screen {
-            // ClientboundOpenBookPacket: setScreen(BookViewScreen) replaces the screen the
-            // player had open (PikaNetwork shows its notices this way over an inventory),
-            // which leaves the inventory or the creative tabs as Escape does.
-            match self.screen {
-                Screen::Inventory => {
-                    self.close_container();
-                    self.screen = Screen::Playing;
-                }
-                Screen::Creative => {
-                    if let Some(c) = self.carried.take() {
-                        let _ = self.add_stack_to_inventory(c);
-                    }
-                    self.screen = Screen::Playing;
-                }
-                _ => {}
+        let Some(stack) = stack else {
+            return;
+        };
+        // ClientboundOpenBookPacket: setScreen(BookViewScreen) replaces the screen the
+        // player had open (PikaNetwork shows its notices this way over an inventory),
+        // which leaves the inventory or the creative tabs as Escape does.
+        match self.screen {
+            Screen::Inventory => {
+                self.close_container();
+                self.screen = Screen::Playing;
             }
+            Screen::Creative => {
+                if let Some(c) = self.carried.take() {
+                    let _ = self.add_stack_to_inventory(c);
+                }
+                self.screen = Screen::Playing;
+            }
+            _ => {}
+        }
+        if self.try_intercept_written_book(&stack, view_pages(stack.data())) {
+            return;
+        }
+        if let Some(screen) = self.book_screen(&stack) {
             self.open_book(screen);
         }
     }
@@ -536,6 +550,11 @@ impl Game<'_> {
     /// controller's on-screen keyboard).
     pub(super) fn book_input(&mut self, key: Option<KeyCode>, text: Option<&str>) {
         match self.book.as_mut() {
+            Some(BookScreen::MagBook(_)) => {
+                if let Some(k) = key {
+                    self.magbook_key(k);
+                }
+            }
             Some(BookScreen::View { .. }) => match key {
                 Some(KeyCode::Escape) => self.close_book(),
                 Some(KeyCode::PageUp) => self.turn_page(false),
@@ -892,7 +911,7 @@ impl Game<'_> {
                     *page -= 1;
                 }
             }
-            None => return,
+            Some(BookScreen::MagBook(_)) | None => return,
         }
         // LecternScreen's page buttons click the menu's (1 back, 2 forward);
         // the page turns with the server's data slot and level event 1043.
@@ -1122,7 +1141,7 @@ impl Game<'_> {
     ) -> horizon_client::Result<serde_json::Value> {
         let lectern = match &self.book {
             Some(BookScreen::View { lectern, .. }) => *lectern,
-            Some(BookScreen::Edit { .. }) => None,
+            Some(BookScreen::Edit { .. } | BookScreen::MagBook(_)) => None,
             None => return Err("no book is open".into()),
         };
         match action {
@@ -1164,6 +1183,12 @@ impl Game<'_> {
             Some(BookScreen::Edit { pages, page, .. }) => {
                 serde_json::json!({ "page": page, "pages": pages.len(), "lectern": null })
             }
+            Some(BookScreen::MagBook(mb)) => serde_json::json!({
+                "magbook": true,
+                "page": mb.current_page,
+                "pages": mb.book.as_ref().map_or(0, |b| b.page_count),
+                "lectern": null,
+            }),
             None => serde_json::json!({ "closed": true }),
         })
     }
@@ -1300,6 +1325,10 @@ impl Game<'_> {
         }
     }
     pub(super) fn book_click(&mut self, size: [u32; 2]) {
+        if matches!(self.book, Some(BookScreen::MagBook(_))) {
+            self.magbook_click(size);
+            return;
+        }
         let b = self.interface_batch(size);
         let (w, left) = (b.width, ((b.width - 192.0) / 2.0).floor());
         let (mx, my) = self.cursor;
@@ -1316,6 +1345,7 @@ impl Game<'_> {
                 .play("minecraft:ui.button.click", None, 0.25, 1.0)
         };
         match &self.book {
+            Some(BookScreen::MagBook(_)) => {}
             Some(BookScreen::Edit {
                 signing: true,
                 title,
@@ -1378,6 +1408,10 @@ impl Game<'_> {
         }
     }
     pub(super) fn draw_book(&mut self, batch: &mut HudBatch) {
+        if matches!(self.book, Some(BookScreen::MagBook(_))) {
+            self.draw_magbook_screen(batch);
+            return;
+        }
         let mut hovered = None;
         let Some(book) = &self.book else { return };
         let atlas = &self.gui.atlas;
@@ -1730,6 +1764,7 @@ impl Game<'_> {
                 // event, drawn as the chat draws it (componentHoverEffect).
                 hovered = pages.get(*page).and_then(|t| self.book_style_at(t, left));
             }
+            BookScreen::MagBook(_) => {}
         }
         if let Some(style) = hovered {
             if let Some(cursor) = link_cursor(&style) {
@@ -2192,7 +2227,7 @@ mod sign_tests {
     fn book_title_value(book: &BookScreen) -> String {
         match book {
             BookScreen::Edit { title_edit, .. } => title_edit.value.clone(),
-            BookScreen::View { .. } => String::new(),
+            BookScreen::View { .. } | BookScreen::MagBook(_) => String::new(),
         }
     }
 }
