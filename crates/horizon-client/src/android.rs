@@ -1853,7 +1853,7 @@ pub fn recovery_report(
     game: &Path,
     export: bool,
 ) -> Result<String, String> {
-    let (args, _) = command_line(private);
+    let (args, _) = command_line(private, &resources_dir());
     let value = |flag: &str| {
         args.windows(2).find(|pair| pair[0] == flag).map(|pair| {
             let path = PathBuf::from(&pair[1]);
