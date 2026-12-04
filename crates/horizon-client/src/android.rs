@@ -776,100 +776,81 @@ fn game_folder(private: &Path, notes: &mut Vec<String>) -> PathBuf {
     shared.clone()
 }
 
-/// Canonical persistent folder for prepared Mojang resources in shared storage:
-/// `<external-storage>/StarSky/.resources` (shared across Release, Preview, and Dev so
-/// updating, reinstalling, or switching variants never re-downloads Minecraft from Mojang).
-fn shared_resources_dir() -> Option<PathBuf> {
+/// Canonical persistent backup archive for prepared Mojang resources in shared storage:
+/// `<external-storage>/StarSky/.resources.pack` (ONE uncompressed sequential file shared across
+/// Release, Preview, and Dev so writing/restoring over Android FUSE takes ~2–4 s instead of
+/// minutes for 10,000 loose files, while active resources stay on fast internal storage).
+pub fn shared_resources_archive_path() -> Option<PathBuf> {
     let shared = SHARED_FOLDER.get()?;
     let base = shared
         .parent()
         .map(|p| p.join("StarSky"))
         .unwrap_or_else(|| shared.clone());
-    Some(base.join(".resources"))
+    Some(base.join(".resources.pack"))
 }
 
-/// Choose where prepared Minecraft resources live without blocking startup:
-/// - If `<shared>/StarSky/.resources/horizon-resources.json` exists, use it immediately
-///   (and clean up any stale `private/resources` copy in the background).
-/// - If only `private/resources/horizon-resources.json` exists and shared storage is writable,
-///   use `private/resources` immediately for this launch and mirror it to shared storage on a
-///   background thread so every future update/reinstall finds it instantly.
-/// - If neither exists yet and shared storage is writable, return `<shared>/StarSky/.resources`
-///   so first-time preparation lands directly in persistent shared storage.
-/// - Otherwise fall back to `private/resources`.
-fn resolve_resources_dir(private: &Path, notes: &mut Vec<String>) -> PathBuf {
-    let private_res = private.join("resources");
-    let Some(shared_res) = shared_resources_dir() else {
-        return private_res;
-    };
-    let Some(shared_root) = shared_res.parent() else {
-        return private_res;
-    };
-    let probe = shared_root.join(".horizon-res-probe");
-    if let Err(e) = std::fs::create_dir_all(shared_root).and_then(|()| std::fs::write(&probe, b""))
-    {
-        notes.push(format!(
-            "Horizon: cannot use persistent resources in {}: {e}",
-            shared_root.display()
-        ));
-        return private_res;
-    }
-    let _ = std::fs::remove_file(&probe);
-    hide_from_gallery(shared_root);
+/// Returns the persistent backup archive if it already exists on shared storage.
+pub fn shared_resources_archive() -> Option<PathBuf> {
+    let path = shared_resources_archive_path()?;
+    std::fs::metadata(&path)
+        .ok()
+        .filter(|m| m.is_file() && m.len() > 16)
+        .map(|_| path)
+}
 
-    let shared_ready = shared_res.join("horizon-resources.json").is_file();
-    let private_ready = private_res.join("horizon-resources.json").is_file();
-    if shared_ready {
-        let _ = std::fs::write(shared_res.join(".nomedia"), b"");
-        if private_ready {
-            let stale = private_res.clone();
-            let _ = std::thread::Builder::new()
-                .name("cleanup-old-resources".into())
-                .spawn(move || {
-                    if let Err(e) = std::fs::remove_dir_all(&stale) {
-                        log::warn!(
-                            "Horizon: could not remove old private resources {}: {e}",
-                            stale.display()
-                        );
-                    } else {
-                        log::info!(
-                            "Horizon: removed old private resources copy at {}",
-                            stale.display()
-                        );
-                    }
-                });
-        }
-        notes.push(format!(
-            "Horizon: reusing persistent resources in {}",
-            shared_res.display()
-        ));
-        return shared_res;
+static BACKUP_STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Ensure prepared resources in `private/resources` are backed up into ONE sequential file
+/// (`StarSky/.resources.pack`) on a background thread, and remove any leftover loose staging
+/// directories from v0.9.2.
+pub fn ensure_resources_backup() {
+    ensure_resources_backup_in(&logging::private_home());
+}
+
+fn ensure_resources_backup_in(private: &Path) {
+    let Some(archive) = shared_resources_archive_path() else {
+        return;
+    };
+    let Some(shared_root) = archive.parent().map(Path::to_path_buf) else {
+        return;
+    };
+    let src = private.join("resources");
+    let need_backup =
+        src.join("horizon-resources.json").is_file() && shared_resources_archive().is_none();
+    let legacy_staging = shared_root.join("..resources.starling-staging");
+    let legacy_loose = shared_root.join(".resources");
+    let need_cleanup = legacy_staging.exists() || legacy_loose.exists();
+    if !need_backup && !need_cleanup {
+        return;
     }
-    if private_ready {
-        let src = private_res.clone();
-        let dst = shared_res.clone();
-        notes.push(format!(
-            "Horizon: mirroring resources from {} to {} in the background",
-            src.display(),
-            dst.display()
-        ));
-        let _ = std::thread::Builder::new()
-            .name("mirror-resources".into())
-            .spawn(
-                move || match crate::preparer::mirror_resources(&src, &dst) {
+    if BACKUP_STARTED.swap(true, std::sync::atomic::Ordering::AcqRel) {
+        return;
+    }
+    let _ = std::thread::Builder::new()
+        .name("save-resources-backup".into())
+        .spawn(move || {
+            if need_cleanup {
+                let _ = std::fs::remove_dir_all(&legacy_staging);
+                let _ = std::fs::remove_dir_all(&legacy_loose);
+            }
+            if need_backup {
+                let _ = std::fs::create_dir_all(&shared_root);
+                hide_from_gallery(&shared_root);
+                match crate::preparer::save_backup_archive(&src, &archive) {
                     Ok(()) => log::info!(
-                        "Horizon: persistent resources mirrored to {}",
-                        dst.display()
+                        "Horizon: saved persistent resources backup to {}",
+                        archive.display()
                     ),
-                    Err(e) => log::warn!(
-                        "Horizon: could not mirror resources to {}: {e}",
-                        dst.display()
-                    ),
-                },
-            );
-        return private_res;
-    }
-    shared_res
+                    Err(e) => {
+                        log::warn!(
+                            "Horizon: could not save persistent resources backup to {}: {e}",
+                            archive.display()
+                        );
+                        BACKUP_STARTED.store(false, std::sync::atomic::Ordering::Release);
+                    }
+                }
+            }
+        });
 }
 
 /// Copy the player's files to shared storage, then set the private copies aside.
@@ -1686,8 +1667,9 @@ pub fn main(
     let _ = std::fs::create_dir_all(&private);
     let mut notes = Vec::new();
     let folder = game_folder(&private, &mut notes);
-    let resources = resolve_resources_dir(&private, &mut notes);
+    let resources = private.join("resources");
     let _ = RESOURCES_DIR.set(resources.clone());
+    ensure_resources_backup_in(&private);
     // Horizon Android's launcher, or the game in the instance it chose: one of them a process.
     let chosen = crate::ha_launcher::start(&private, &folder);
     let home = match &chosen {

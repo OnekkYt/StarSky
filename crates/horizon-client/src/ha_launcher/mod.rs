@@ -178,11 +178,12 @@ pub(crate) mod client {
             pub done: u64,
             pub total: u64,
         }
-        /// Whether the game's prepared files are in place (their manifest, as the game checks).
+        /// Whether the game's prepared files are in place (or ready for instant offline restore).
         pub fn ready(_home: &Path) -> bool {
             crate::android::resources_dir()
                 .join("horizon-resources.json")
                 .is_file()
+                || crate::android::shared_resources_archive().is_some()
         }
         pub fn cleanup_completed_downloads(_home: &Path) -> horizon_client::Result<()> {
             Ok(())

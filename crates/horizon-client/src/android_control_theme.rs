@@ -971,7 +971,7 @@ pub(crate) fn draw_sparkle_px(
     });
     batch.patches.extend(pending);
     if let Some(rect) = rect {
-        let gold = (u32::from(alpha) << 24) | 0x00FF_D84D;
+        let gold = color::hex(0xFFD84D, alpha);
         batch.rect_uv(
             x_px / scale,
             y_px / scale,

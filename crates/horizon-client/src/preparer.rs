@@ -241,9 +241,58 @@ pub fn drop_downloads(resources: &Path) {
     }
 }
 
-/// Atomically mirror prepared resources from `from` to `to` (leaving `from` intact while in use).
-pub fn mirror_resources(from: &Path, to: &Path) -> Result<(), String> {
-    install::stage_copy(from, to)
+/// Restore prepared resources from ONE sequential archive (`archive`) into fast internal storage
+/// (`resources`) on a background thread, updating `stage` with live MB progress. If the archive is
+/// corrupt, remove it and fall back cleanly to `Stage::Idle` so normal setup can proceed.
+pub fn start_restore(archive: PathBuf, resources: PathBuf) {
+    {
+        let mut stage = shared();
+        if matches!(
+            *stage,
+            Stage::Java(..) | Stage::Unpacking | Stage::Preparing(_)
+        ) {
+            return;
+        }
+        *stage = Stage::Preparing("Restoring saved game files…".into());
+    }
+    let started = Instant::now();
+    let spawned = std::thread::Builder::new()
+        .name("restore-resources".into())
+        .spawn(move || {
+            let result = install::unpack_archive(&archive, &resources, &|done, total| {
+                let mb_done = done / 1_000_000;
+                let mb_total = (total / 1_000_000).max(1);
+                *shared() = Stage::Preparing(format!(
+                    "Restoring saved game files: {mb_done} / {mb_total} MB"
+                ));
+            });
+            *shared() = match result {
+                Ok(()) => {
+                    log::info!(
+                        "Horizon: restored saved game files in {:.1} s",
+                        started.elapsed().as_secs_f64()
+                    );
+                    Stage::Done
+                }
+                Err(e) => {
+                    log::warn!(
+                        "Horizon: saved game files backup could not be restored ({e}); removing it"
+                    );
+                    let _ = std::fs::remove_file(&archive);
+                    Stage::Idle
+                }
+            };
+        });
+    if let Err(e) = spawned {
+        log::warn!("Horizon: restore thread did not start: {e}");
+        *shared() = Stage::Idle;
+    }
+}
+
+/// Pack prepared resources from fast internal storage (`resources`) into ONE sequential backup
+/// archive (`archive`) in shared storage so updates/reinstalls never re-download from Mojang.
+pub fn save_backup_archive(resources: &Path, archive: &Path) -> Result<(), String> {
+    install::pack_archive(resources, archive, &|_, _| {})
 }
 
 /// horizon-prepare copies into the kit's prepared folder: a link to `resources` stands in for

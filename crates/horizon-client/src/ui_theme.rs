@@ -267,7 +267,9 @@ impl Cache {
             self.entries.clear();
             self.shelf = (0, 0, 0);
             self.generation = self.generation.wrapping_add(1);
-            return None;
+            x = 0;
+            y = 0;
+            row = 0;
         }
         self.shelf = (x + w + 1, y, row.max(h));
         Some((x, y, region))
@@ -314,7 +316,7 @@ impl Cache {
         };
         let scale = fonts.scale(face, f32::from(size) / 4.0);
         let glyph = id.with_scale_and_position(scale, ab_glyph::point(0.0, 0.0));
-        let made = match fonts.face(face).outline_glyph(glyph) {
+        let (made, empty_outline) = match fonts.face(face).outline_glyph(glyph) {
             Some(outline) => {
                 let b = outline.px_bounds();
                 let (w, h) = (b.width() as u32, b.height() as u32);
@@ -328,19 +330,25 @@ impl Cache {
                 for a in &mut alpha {
                     *a = a.powf(0.85);
                 }
-                Cached {
-                    rect: self.upload(atlas, w, h, &alpha),
-                    left: b.min.x,
-                    top: b.min.y,
-                }
+                (
+                    Cached {
+                        rect: self.upload(atlas, w, h, &alpha),
+                        left: b.min.x,
+                        top: b.min.y,
+                    },
+                    false,
+                )
             }
-            None => Cached {
-                rect: None,
-                left: 0.0,
-                top: 0.0,
-            },
+            None => (
+                Cached {
+                    rect: None,
+                    left: 0.0,
+                    top: 0.0,
+                },
+                true,
+            ),
         };
-        if made.rect.is_some() || made.left == 0.0 {
+        if made.rect.is_some() || empty_outline {
             self.entries.insert(key, made);
         }
         made

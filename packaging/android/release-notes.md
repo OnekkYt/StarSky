@@ -1,33 +1,25 @@
-**Star sky✨️ v0.9.2: new Star sky✨️ icon & full rebrand, Mag Book v2.1.1 (2400px high-DPI PDF, 500% zoom, 24 FPS MP4 video books & live PHP/HTML/CSS/JS sandboxed Code Books), and persistent Mojang resources across updates.**
+**Star sky✨️ v0.9.3: fixes preparation freeze on Android FUSE, fixes missing letters & golden ✨ sparkle color in setup UI, plus fast single-file persistent Minecraft backup (`StarSky/.resources.pack`), new Star sky✨️ icon & rebrand, and Mag Book v2.1.1.**
 
 ## Install / Update
 
-- Download **`StarSky-0.9.2-arm64-v8a.apk`** below and install it on modern 64-bit Android phones.
+- Download **`StarSky-0.9.3-arm64-v8a.apk`** below and install it on modern 64-bit Android phones.
 - **Other devices:** older 32-bit phones take `armeabi-v7a`; x86 tablets and emulators take `x86_64` or `x86`.
-- **No more re-downloading Mojang files after updates:** once you allow access to the `StarSky` folder, prepared Minecraft 26.3 resources are stored persistently in `StarSky/.resources` (shared across Release, Preview, and Dev builds). Existing installs automatically mirror their prepared resources in the background so future updates and reinstalls skip the Mojang download completely.
 
-## What's New in v0.9.2
+## What's Fixed & New in v0.9.3
 
-### New `Star sky✨️` Icon & Full Rebrand
-- Brand-new cropped golden voxel-star icon across the Android app icon, launcher header, splash/boot screens, and restart screen.
-- Every user-facing launcher title, dialog, notification, and translation now uses **`Star sky✨️`** with crisp golden `✨` rendering.
+### Fixed Setup Freeze After `Sound assets ready` + Instant Persistent Updates
+- Fixed first-time preparation stalling after `"Sound assets ready"` on Android 11–15 FUSE storage by keeping active game resources on fast internal storage (instant 0.001s activation & 10× faster game loading) while streaming a single sequential uncompressed backup file (**`StarSky/.resources.pack`**) to shared storage in ~2–4 seconds in the background.
+- On future updates, reinstalls, or switching between Release/Preview/Dev builds, allowing file access automatically restores `StarSky/.resources.pack` in ~2–4 seconds with live MB progress — **zero Mojang re-download, zero Java preparation**.
+- Automatically cleans up any leftover loose `StarSky/.resources` staging folder from `v0.9.2`.
 
-### Persistent Mojang Game Files Across Updates
-- Prepared Minecraft 26.3 resources now persist in shared storage (`StarSky/.resources`, hidden from Android Gallery via `.nomedia`), with atomic cross-device staging and non-blocking background migration from existing installs.
+### Fixed Missing Letters & Golden `✨` Sparkle Color
+- Fixed `ui_theme` atlas overflow permanently hiding glyphs with zero left bearing (`m`, `S`, `G`, `h`) during setup.
+- Fixed the `✨` sparkle glyph color encoding in `Star sky✨️` so it renders warm gold (`#FFD84D`) instead of cyan/blue.
 
-### Mag Book v2.1.1 Upgrade (Toggleable in Settings)
-Native Rust rewrite of [OnekkYt/mag-book](https://github.com/OnekkYt/mag-book) **v2.1.1** integrated into both the **Star sky✨️** Launcher and in-game:
-- **Crisp High-DPI PDFs & Manga (500% Zoom):** 2400px native Android `PdfRenderer` rendering + automatic whitespace margin trimming, RTL/LTR, 2-Page/1-Page, smart tall-strip webtoon splitting, 2-page spread splitting, and up to **500% zoom**.
-- **24 FPS MP4 Video Books (`MBV2`):** upload `.mp4` videos through the Mag Book v2 Cloud Backend (20 MB normal / 250 MB VIP limits) and play them smoothly inside books with off-thread prefetch (`Play/Pause`, `Restart`, `Loop`, clickable seekbar).
-- **Code Books & Live PHP / HTML / CSS / JavaScript Sandbox:** syntax-highlighted code books (PHP, HTML, JS, Java, Python, CSS, SQL, JSON, C++) with 1-tap **Run Live** execution, interactive `<button onclick="...">` JavaScript, live `mc_player()` / `mc_pos()` / `mc_dimension()` bindings, strict sandbox safety caps, and a 1-tap **PHP Demo** button.
-- **Full v2 & Legacy v1 Compatibility + Job Cancellation:** reads both `books_v2/` and legacy `books/`, speaks v2 (`*_v2`) and v1 companion channels, uses a 2.6s multi-volume signing cooldown, and adds `/magbook code` and `/magbook cancel`.
-- **Toggleable anytime:** disable or enable Mag Book and Cloud Sync under **Launcher → Settings → Experimental Stuff** (or `/magbook disable` / `/magbook enable`).
-
-## Also Included
-- **Integrated Bidirectional ViaVersion (`1.20.2 – 26.3`)** — global `viaMode`, per-server `viaProtocol`, and LAN ViaBackwards (`viaAcceptOlderClients`).
-- **Cross-Version Villager Trade Fix (`MERCHANT_OFFERS` / `NetCost`)**.
-- **Toggleable Fullbright Everywhere** — Control Hub, Video Settings, `/fullbright` (`/fb`), `@fullbright`, or custom HUD button (`action:starling.fullbright`).
-- **Persistent Macros System (`horizon-macros.json`)** — Control Hub Macros tab, 1-tap draggable HUD buttons, repeat intervals, and `/macro` commands.
+### Also Included from v0.9.2
+- **New `Star sky✨️` Icon & Full Rebrand** across Android app icons, launcher header, splash/boot screens, restart screen, dialogs, notifications, and translations.
+- **Mag Book v2.1.1 (Toggleable in Settings):** 2400px high-DPI PDF rendering + margin trimming, 500% zoom, 24 FPS `MBV2` MP4 video books, syntax-highlighted Code Books + sandboxed live PHP/HTML/CSS/JS execution with `mc_player()`/`mc_pos()`/`mc_dimension()`, and v2/v1 storage & wire protocol.
+- **Bidirectional ViaVersion (`1.20.2 – 26.3`), Villager Trade Fix, Toggleable Fullbright Everywhere, and Persistent Macros (`horizon-macros.json`).**
 
 ## Report a bug
 

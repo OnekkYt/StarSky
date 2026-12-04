@@ -641,6 +641,8 @@ impl Loading {
         if preparer::stage() == Stage::Done {
             self.setup.prepared = true;
             preparer::clear();
+            #[cfg(target_os = "android")]
+            crate::android::ensure_resources_backup();
             // The game opens its sound output with the sounds just prepared.
             self.audio = None;
             match self.retry() {
@@ -650,6 +652,14 @@ impl Loading {
             return;
         }
         if preparer::running() {
+            return;
+        }
+        #[cfg(target_os = "android")]
+        if !self.setup.prepared
+            && preparer::stage() == Stage::Idle
+            && let Some(backup) = crate::android::shared_resources_archive()
+        {
+            preparer::start_restore(backup, self.vanilla_root.clone());
             return;
         }
         match (accounts::files(), accounts::state()) {
