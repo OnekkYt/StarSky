@@ -313,9 +313,9 @@ pub fn support(kind: Kind, game_versions: &[String], loaders: &[String]) -> Supp
                 Support::Partial("Lists no Minecraft version.".into())
             }
         }
-        Kind::Modpack => {
-            Support::Partial("Horizon runs the mods it can port, from your own downloads.".into())
-        }
+        Kind::Modpack => Support::Partial(
+            "Star sky✨️ runs the mods it can port, from your own downloads.".into(),
+        ),
         Kind::Shader => Support::No("Not one of Horizon's own shader packs.".into()),
         Kind::DataPack => {
             let made_for = match newest_release(game_versions) {
@@ -331,7 +331,7 @@ pub fn support(kind: Kind, game_versions: &[String], loaders: &[String]) -> Supp
             } else if !game_versions.iter().any(|v| portable_version(v)) {
                 let newest = newest_release(game_versions).unwrap_or("an unknown version");
                 Support::No(format!(
-                    "Made for {newest}: Horizon ports mods made for 1.21 and later."
+                    "Made for {newest}: Star sky✨️ ports mods made for 1.21 and later."
                 ))
             } else {
                 Support::Partial(

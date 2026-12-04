@@ -392,10 +392,7 @@ pub fn apply_editor_or_preset_output(
 }
 
 /// Applies an on-screen or hardware keyboard `Output` event to an active Floating Menu Macro dialog.
-pub fn apply_macro_dialog_output(
-    macro_dlg: Option<&mut MacroDialogState>,
-    out: &Output,
-) -> bool {
+pub fn apply_macro_dialog_output(macro_dlg: Option<&mut MacroDialogState>, out: &Output) -> bool {
     let Some(dlg) = macro_dlg else {
         return false;
     };
@@ -2329,7 +2326,8 @@ impl TouchUi {
             let chip_y = mdy + 112.0;
             let chip_gap = 5.0;
             let presets = crate::macros::REPEAT_PRESETS_MS;
-            let chip_w = (mdw - 28.0 - chip_gap * (presets.len() as f32 - 1.0)) / presets.len() as f32;
+            let chip_w =
+                (mdw - 28.0 - chip_gap * (presets.len() as f32 - 1.0)) / presets.len() as f32;
             for (ci, ms) in presets.into_iter().enumerate() {
                 let rx = mdx + 14.0 + ci as f32 * (chip_w + chip_gap);
                 if inside([rx, chip_y, chip_w, 26.0]) {
@@ -2918,11 +2916,7 @@ impl TouchUi {
                 // Tab 5: Macros
                 let bar_y = body_y + 18.0;
                 let has_repeats = !self.active_repeat_macros.is_empty();
-                let add_w = if has_repeats {
-                    (cw - 8.0) * 0.62
-                } else {
-                    cw
-                };
+                let add_w = if has_repeats { (cw - 8.0) * 0.62 } else { cw };
                 if inside([cx, bar_y, add_w, 34.0]) {
                     self.macro_dialog = Some(MacroDialogState {
                         id: None,
@@ -3134,7 +3128,7 @@ impl TouchUi {
             dx + 52.0,
             dy + 8.0,
             text_c,
-            "StarSky Control Hub",
+            "Star sky✨️ Control Hub",
         );
         // The line under the title gives way to the Launcher button on a narrow hub.
         if hub_launcher_button(dx, dy, dw).is_none_or(|r| r[0] >= dx + HUB_LINE_END) {
@@ -3497,7 +3491,7 @@ impl TouchUi {
                     &mut ui,
                     body_y + 448.0,
                     "Pause in the Background",
-                    "Pause the game and its sound when StarSky leaves the screen",
+                    "Pause the game and its sound when Star sky✨️ leaves the screen",
                     Some(self.pause_in_background),
                     None,
                 );
@@ -4209,11 +4203,7 @@ impl TouchUi {
                 );
                 let bar_y = body_y + 18.0;
                 let has_repeats = !self.active_repeat_macros.is_empty();
-                let add_w = if has_repeats {
-                    (cw - 8.0) * 0.62
-                } else {
-                    cw
-                };
+                let add_w = if has_repeats { (cw - 8.0) * 0.62 } else { cw };
                 ui.rounded(cx, bar_y, add_w, 34.0, 10.0, accent);
                 ui.centered_fit(
                     Face::SemiBold,

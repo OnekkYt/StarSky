@@ -22,6 +22,67 @@ pub(super) fn reset_kit_sources(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn copy_dir_tree(from: &Path, to: &Path) -> std::io::Result<()> {
+    let meta = fs::symlink_metadata(from)?;
+    if meta.is_dir() {
+        fs::create_dir_all(to)?;
+        for entry in fs::read_dir(from)? {
+            let entry = entry?;
+            copy_dir_tree(&entry.path(), &to.join(entry.file_name()))?;
+        }
+    } else if meta.is_file() {
+        fs::copy(from, to)?;
+        if fs::metadata(to)?.len() != meta.len() {
+            return Err(std::io::Error::other(format!(
+                "{} came out short",
+                to.display()
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn is_cross_device(err: &std::io::Error) -> bool {
+    err.kind() == std::io::ErrorKind::CrossesDevices || err.raw_os_error() == Some(18)
+}
+
+/// Copy `from` into a staging folder beside `destination` and atomically rename it into place,
+/// leaving `from` untouched. Used to mirror prepared resources into persistent shared storage
+/// without blocking or risking half-written folders.
+pub(super) fn stage_copy(from: &Path, destination: &Path) -> Result<(), String> {
+    if from == destination {
+        return Ok(());
+    }
+    if !from.is_dir() {
+        return Err(format!(
+            "Source resource folder missing: {}",
+            from.display()
+        ));
+    }
+    let parent = destination
+        .parent()
+        .ok_or("Resource folder has no parent")?;
+    let name = destination
+        .file_name()
+        .ok_or("Resource folder has no name")?
+        .to_string_lossy();
+    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    let staging = parent.join(format!(".{name}.starling-staging"));
+    if staging.exists() {
+        let _ = fs::remove_dir_all(&staging);
+    }
+    if let Err(err) = copy_dir_tree(from, &staging) {
+        let _ = fs::remove_dir_all(&staging);
+        return Err(format!("Cannot stage resources copy: {err}"));
+    }
+    let _ = fs::write(staging.join(".nomedia"), b"");
+    let res = activate(&staging, destination);
+    if res.is_err() {
+        let _ = fs::remove_dir_all(&staging);
+    }
+    res
+}
+
 pub(super) fn activate(made: &Path, destination: &Path) -> Result<(), String> {
     if made == destination {
         return Ok(());
@@ -49,7 +110,32 @@ pub(super) fn activate(made: &Path, destination: &Path) -> Result<(), String> {
         fs::rename(destination, &backup)
             .map_err(|e| format!("Cannot preserve previous resources: {e}"))?;
     }
-    if let Err(error) = fs::rename(made, destination) {
+    let publish = match fs::rename(made, destination) {
+        Ok(()) => Ok(()),
+        Err(err) if is_cross_device(&err) => {
+            // Moving from app-private internal storage to shared storage (/storage/emulated/0)
+            // crosses filesystems: stage in `destination`'s parent, atomically rename, then clean.
+            let staging = parent.join(format!(".{name}.starling-staging"));
+            if staging.exists() {
+                let _ = fs::remove_dir_all(&staging);
+            }
+            match copy_dir_tree(made, &staging).and_then(|()| {
+                let _ = fs::write(staging.join(".nomedia"), b"");
+                fs::rename(&staging, destination)
+            }) {
+                Ok(()) => {
+                    let _ = fs::remove_dir_all(made);
+                    Ok(())
+                }
+                Err(copy_err) => {
+                    let _ = fs::remove_dir_all(&staging);
+                    Err(copy_err)
+                }
+            }
+        }
+        Err(err) => Err(err),
+    };
+    if let Err(error) = publish {
         if previous && let Err(restore) = fs::rename(&backup, destination) {
             return Err(format!(
                 "Cannot activate resources: {error}; previous resources remain at {} (restore failed: {restore})",
@@ -131,6 +217,27 @@ mod tests {
             fs::read_to_string(target.join("kept")).unwrap(),
             "last working resources"
         );
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn stage_copy_mirrors_tree_and_preserves_source() {
+        let dir = root();
+        let src = dir.join("private_resources");
+        let dst = dir.join("shared").join(".resources");
+        fs::create_dir_all(src.join("assets/minecraft")).unwrap();
+        fs::write(src.join("horizon-resources.json"), "{\"ok\":true}").unwrap();
+        fs::write(src.join("assets/minecraft/sounds.json"), "{}").unwrap();
+        stage_copy(&src, &dst).unwrap();
+        assert_eq!(
+            fs::read_to_string(dst.join("horizon-resources.json")).unwrap(),
+            "{\"ok\":true}"
+        );
+        assert_eq!(
+            fs::read_to_string(dst.join("assets/minecraft/sounds.json")).unwrap(),
+            "{}"
+        );
+        assert!(dst.join(".nomedia").is_file());
+        assert!(src.join("horizon-resources.json").is_file());
         fs::remove_dir_all(dir).unwrap();
     }
 }

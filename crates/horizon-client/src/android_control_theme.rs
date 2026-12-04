@@ -134,6 +134,7 @@ pub enum Icon {
     FileText,
     Trash,
     Share,
+    Sparkles,
 }
 
 struct Fonts {
@@ -561,6 +562,17 @@ fn icon_hit(icon: Icon, u: f32, v: f32) -> bool {
             let head_r = seg_dist(u, v, 0.66, 0.36, 0.50, 0.20) <= 0.048;
             tray_l || tray_r || tray_b || stem || head_l || head_r
         }
+        Icon::Sparkles => {
+            // Three crisp 4-point stars (main center-left star + two companion sparkles, matching ✨)
+            let four_star = |cx: f32, cy: f32, r: f32| -> bool {
+                let dx = (u - cx).abs() / r;
+                let dy = (v - cy).abs() / r;
+                dx <= 1.0 && dy <= 1.0 && (dx.sqrt() + dy.sqrt()) <= 1.0
+            };
+            four_star(0.42, 0.56, 0.38)
+                || four_star(0.78, 0.26, 0.20)
+                || four_star(0.78, 0.74, 0.14)
+        }
     }
 }
 
@@ -936,7 +948,42 @@ impl<'a> Ui<'a> {
         let pending = with_cache(self.atlas, |c| std::mem::take(&mut c.pending));
         self.batch.patches.extend(pending);
     }
+}
 
+/// Rasterize and emit a golden sparkle (`✨`) into `batch` at physical pixel coordinates.
+pub(crate) fn draw_sparkle_px(
+    atlas: &HudAtlas,
+    batch: &mut HudBatch,
+    x_px: f32,
+    y_px: f32,
+    size_px: f32,
+    scale: f32,
+    alpha: u8,
+) {
+    if alpha == 0 || size_px <= 0.0 {
+        return;
+    }
+    let px = size_px.round().clamp(8.0, 128.0) as u16;
+    let (rect, pending) = with_cache(atlas, |c| {
+        let rect = c.vector_icon(atlas, Icon::Sparkles, px);
+        let pending = std::mem::take(&mut c.pending);
+        (rect, pending)
+    });
+    batch.patches.extend(pending);
+    if let Some(rect) = rect {
+        let gold = (u32::from(alpha) << 24) | 0x00FF_D84D;
+        batch.rect_uv(
+            x_px / scale,
+            y_px / scale,
+            size_px / scale,
+            size_px / scale,
+            rect,
+            gold,
+        );
+    }
+}
+
+impl<'a> Ui<'a> {
     /// Set or clear a scissor clip rectangle `[x, y, w, h]` in dp coordinates.
     pub fn set_clip(&mut self, rect: Option<[f32; 4]>) {
         self.clip = rect.map(|[x, y, w, h]| {
@@ -1139,8 +1186,12 @@ impl<'a> Ui<'a> {
         }
     }
 
-    /// Draw the stylized two-tone Horizon `H` mark at `(x, y)` in `size x size` dp.
+    /// Draw the Star sky✨️ app icon at `(x, y)` in `size x size` dp.
     pub fn horizon_logo(&mut self, x: f32, y: f32, size: f32) {
+        if let Some((w, h, rgba)) = app_logo_rgba() {
+            let _ = self.image("starsky_app_logo", *w, *h, rgba, x, y, size, size);
+            return;
+        }
         let theme = active_theme();
         let primary = theme.accent;
         let shadow = color::with_alpha(theme.surface_selected, 0.92);
@@ -1448,6 +1499,14 @@ impl<'a> Ui<'a> {
             let mut w = 0.0;
             let mut prev = None;
             for ch in text.chars() {
+                if ch == '\u{fe0f}' {
+                    continue;
+                }
+                if ch == '✨' {
+                    w += px * 0.95;
+                    prev = None;
+                    continue;
+                }
                 let id = font.glyph_id(ch);
                 if let Some(p) = prev {
                     w += scaled.kern(p, id);
@@ -1482,6 +1541,7 @@ impl<'a> Ui<'a> {
         }
         let mut quads = with_cache(atlas, |c| std::mem::take(&mut c.glyph_scratch));
         quads.clear();
+        let mut sparkles: Vec<(f32, f32, f32)> = Vec::new();
         let width = with_cache(atlas, |c| {
             let scale = c.fonts.scale(face, px);
             let (ascent, descent) = {
@@ -1492,6 +1552,20 @@ impl<'a> Ui<'a> {
             let mut pen = x0;
             let mut prev = None;
             for ch in text.chars() {
+                if ch == '\u{fe0f}' {
+                    continue;
+                }
+                if ch == '✨' {
+                    if real {
+                        let s_dp = size * 0.92;
+                        let sx_dp = pen / density;
+                        let sy_dp = y + (line - s_dp) * 0.5;
+                        sparkles.push((sx_dp, sy_dp, s_dp));
+                    }
+                    pen += px * 0.95;
+                    prev = None;
+                    continue;
+                }
                 let (id, advance, kern) = {
                     let font = c.fonts.face(face);
                     let id = font.glyph_id(ch);
@@ -1525,6 +1599,13 @@ impl<'a> Ui<'a> {
         }
         quads.clear();
         with_cache(atlas, |c| c.glyph_scratch = quads);
+        if !sparkles.is_empty() {
+            let alpha = ((color >> 24) & 0xff) as u8;
+            let gold = color::hex(0xFFD84D, alpha);
+            for (sx, sy, s_dp) in sparkles {
+                self.icon(Icon::Sparkles, sx, sy, s_dp, gold);
+            }
+        }
         width
     }
     /// Text in a `1.45 × size` line box whose top is `y`.
@@ -1870,82 +1951,33 @@ impl<'a> Ui<'a> {
         );
 
         let plate_r = size * 0.46;
-        self.rounded(
-            cx - plate_r,
-            cy - plate_r,
-            plate_r * 2.0,
-            plate_r * 2.0,
-            plate_r * 0.32,
-            color::with_alpha(theme.surface, 0.94 * a),
-        );
-        self.stroke_rounded(
-            cx - plate_r,
-            cy - plate_r,
-            plate_r * 2.0,
-            plate_r * 2.0,
-            plate_r * 0.32,
-            1.4,
-            color::with_alpha(theme.border_strong, 0.85 * a),
-        );
-
-        let t_left = motion::ease_out_quint((elapsed / 0.42).clamp(0.0, 1.0));
-        let t_right = motion::ease_out_quint(((elapsed - 0.08).max(0.0) / 0.42).clamp(0.0, 1.0));
-        let t_bridge = motion::spring_spatial(((elapsed - 0.16).max(0.0) / 0.48).clamp(0.0, 1.0));
-
-        let bar_w = (size * 0.135).max(3.0);
-        let bar_h = (size * 0.56).max(10.0);
-        let bar_r = bar_w * 0.5;
-        let offset_x = size * 0.185;
-
-        // Left pillar sliding up into place
-        let left_slide = (1.0 - t_left) * (size * 0.24);
-        self.rounded(
-            cx - offset_x - bar_w * 0.5,
-            cy - bar_h * 0.5 + left_slide,
-            bar_w,
-            bar_h,
-            bar_r,
-            color::with_alpha(theme.text_primary, t_left * a),
-        );
-
-        // Right pillar sliding down into place
-        let right_slide = -(1.0 - t_right) * (size * 0.24);
-        self.rounded(
-            cx + offset_x - bar_w * 0.5,
-            cy - bar_h * 0.5 + right_slide,
-            bar_w,
-            bar_h,
-            bar_r,
-            color::with_alpha(theme.accent, t_right * a),
-        );
-
-        // Tilted horizon bridge sweeping across from left pillar to right pillar
-        if t_bridge > 0.02 {
-            let x0 = cx - offset_x;
-            let y0 = cy + size * 0.065;
-            let x1 = cx + offset_x;
-            let y1 = cy - size * 0.065;
-            let steps = 15usize;
-            let active_steps = ((steps as f32 * t_bridge).ceil() as usize).clamp(1, steps);
-            let dot_d = (bar_w * 0.92).max(2.5);
-            for i in 0..active_steps {
-                let f = i as f32 / (steps.saturating_sub(1).max(1) as f32);
-                let px = x0 + (x1 - x0) * f;
-                let py = y0 + (y1 - y0) * f;
-                self.rounded(
-                    px - dot_d * 0.5,
-                    py - dot_d * 0.5,
-                    dot_d,
-                    dot_d,
-                    dot_d * 0.5,
-                    color::with_alpha(theme.accent, t_bridge * a),
-                );
-            }
+        let icon_t = motion::ease_out_quint((elapsed / 0.44).clamp(0.0, 1.0));
+        let icon_s = plate_r * 2.0 * (0.82 + 0.18 * icon_t);
+        if app_logo_rgba().is_some() {
+            self.horizon_logo(cx - icon_s * 0.5, cy - icon_s * 0.5, icon_s);
+        } else {
+            self.rounded(
+                cx - plate_r,
+                cy - plate_r,
+                plate_r * 2.0,
+                plate_r * 2.0,
+                plate_r * 0.32,
+                color::with_alpha(theme.surface, 0.94 * a),
+            );
+            self.stroke_rounded(
+                cx - plate_r,
+                cy - plate_r,
+                plate_r * 2.0,
+                plate_r * 2.0,
+                plate_r * 0.32,
+                1.4,
+                color::with_alpha(theme.border_strong, 0.85 * a),
+            );
         }
     }
 
-    /// Renders a clean, modern, minimal animated Horizon intro screen centered on the
-    /// procedural Horizon `H` logo with real initialization progress and smooth cross-dissolve.
+    /// Renders a clean, modern, minimal animated Star sky✨️ intro screen centered on the
+    /// cropped app icon with real initialization progress and smooth cross-dissolve.
     pub fn draw_horizon_intro(&mut self, elapsed: f32, loading_progress: f32, status_text: &str) {
         let real_prog = loading_progress.clamp(0.0, 1.0);
         let dissolve = if real_prog >= 0.999 && elapsed > 1.15 {
@@ -1982,7 +2014,7 @@ impl<'a> Ui<'a> {
                 cx,
                 title_y,
                 color::with_alpha(theme.text_primary, title_t),
-                "STARLING",
+                "Star sky✨️",
             );
             let sub_y = title_y + 32.0;
             self.text_centered(
@@ -2039,6 +2071,18 @@ impl<'a> Ui<'a> {
     }
 }
 
+fn app_logo_rgba() -> Option<&'static (u32, u32, Vec<u8>)> {
+    static LOGO: std::sync::OnceLock<Option<(u32, u32, Vec<u8>)>> = std::sync::OnceLock::new();
+    LOGO.get_or_init(|| {
+        const PNG: &[u8] =
+            include_bytes!("../../../packaging/icons/hicolor/128x128/apps/horizon.png");
+        let img = image::load_from_memory(PNG).ok()?.to_rgba8();
+        let (w, h) = img.dimensions();
+        Some((w, h, img.into_raw()))
+    })
+    .as_ref()
+}
+
 // ---- the boot screen ----
 
 /// The boot screen's palette on the pure black: a white wordmark and dimmed
@@ -2064,7 +2108,7 @@ pub fn draw_boot(atlas: &HudAtlas, batch: &mut HudBatch, logs: &[String]) {
     draw_boot_log(atlas, batch, logs);
 }
 
-/// The wordmark with its tagline, crisp vector H mark, and progress bar, centred.
+/// The wordmark with its tagline, Star sky✨️ app icon, and progress bar, centred.
 fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     let mut ui = Ui::new(atlas, batch, (0.0, 0.0));
     let size = (ui.w / 16.0).clamp(DISPLAY, 96.0);
@@ -2073,39 +2117,13 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     let top = (ui.h - block) / 2.0;
     let cx = ui.w / 2.0;
 
-    // Crisp vector H mark centered symmetrically above the wordmark
-    let mark_s = (size * 0.62).clamp(28.0, 52.0);
-    let mark_cy = (top - mark_s * 0.72).max(mark_s * 0.6);
-    let bar_w = (mark_s * 0.14).max(3.0);
-    let bar_h = (mark_s * 0.56).max(10.0);
-    let off_x = mark_s * 0.18;
+    // Star sky✨️ app icon centered symmetrically above the wordmark
+    let mark_s = (size * 0.82).clamp(40.0, 68.0);
+    let mark_cy = (top - mark_s * 0.68).max(mark_s * 0.6);
     let accent = active_theme().accent;
-    ui.rounded(
-        cx - off_x - bar_w * 0.5,
-        mark_cy - bar_h * 0.5,
-        bar_w,
-        bar_h,
-        bar_w * 0.5,
-        BOOT_TEXT,
-    );
-    ui.rounded(
-        cx + off_x - bar_w * 0.5,
-        mark_cy - bar_h * 0.5,
-        bar_w,
-        bar_h,
-        bar_w * 0.5,
-        accent,
-    );
-    ui.rounded(
-        cx - off_x,
-        mark_cy - bar_w * 0.45,
-        off_x * 2.0,
-        bar_w * 0.9,
-        bar_w * 0.45,
-        accent,
-    );
+    ui.horizon_logo(cx - mark_s * 0.5, mark_cy - mark_s * 0.5, mark_s);
 
-    ui.text_centered(Face::SemiBold, size, cx, top, BOOT_TEXT, "Starling");
+    ui.text_centered(Face::SemiBold, size, cx, top, BOOT_TEXT, "Star sky✨️");
     let sub_y = top + size * 1.45 + small * 0.6;
     ui.text_centered(
         Face::Mono,

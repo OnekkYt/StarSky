@@ -680,7 +680,7 @@ public class StarlingActivity extends NativeActivity {
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         message.setSpan(new StyleSpan(Typeface.BOLD), 0, warning.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        message.append("\n\nThe game another server sends back runs inside Starling with full "
+        message.append("\n\nThe game another server sends back runs inside Star sky✨️ with full "
                 + "access, including your worlds and your signed-in account. Only use a server you "
                 + "run yourself or fully trust. Your native mods are the only files sent to it.");
 
@@ -701,7 +701,7 @@ public class StarlingActivity extends NativeActivity {
                         }
                     }
                 })
-                .setNeutralButton("Use Starling's", new DialogInterface.OnClickListener() {
+                .setNeutralButton("Use Star sky✨️'s", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         NativeMods.chooseBuildServer(StarlingActivity.this, null);
@@ -971,7 +971,7 @@ public class StarlingActivity extends NativeActivity {
         if (clipboard == null) {
             return false;
         }
-        clipboard.setPrimaryClip(ClipData.newPlainText("Starling", text));
+        clipboard.setPrimaryClip(ClipData.newPlainText("Star sky✨️", text));
         return true;
     }
 
@@ -1081,7 +1081,7 @@ public class StarlingActivity extends NativeActivity {
 
     /** Renders a PDF file into PNG pages inside outDir using Android's built-in PdfRenderer. */
     public int renderPdfToDir(String pdfPath, String outDir, int maxPageHeight) {
-        int limit = Math.max(256, Math.min(2048, maxPageHeight));
+        int limit = Math.max(256, Math.min(2800, maxPageHeight));
         File inFile = new File(pdfPath);
         File outFolder = new File(outDir);
         if (!inFile.isFile()) return -1;
@@ -1102,7 +1102,7 @@ public class StarlingActivity extends NativeActivity {
                     if (scale < 1.0f) {
                         scale = Math.max(scale, 0.5f);
                     } else {
-                        scale = Math.min(scale, 3.0f);
+                        scale = Math.min(scale, 4.5f);
                     }
                     int bw = Math.max(1, Math.round(pw * scale));
                     int bh = Math.max(1, Math.round(ph * scale));

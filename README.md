@@ -1,4 +1,8 @@
 <p align="center">
+  <img src="packaging/icons/hicolor/128x128/apps/horizon.png" width="96" height="96" alt="Star sky✨️">
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/Minecraft-Java%2026.3%20(Via%201.20.2--26.3)-5D9C3F" alt="Minecraft Java 26.3 (Via 1.20.2-26.3)">
   <img src="https://img.shields.io/badge/Rust-stable-B7410E?logo=rust&logoColor=white" alt="Rust">
   <img src="https://img.shields.io/badge/platform-Android-2A2470?logo=android&logoColor=white" alt="Android">
@@ -7,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="#whats-unique-in-starsky"><b>StarSky✨ Features</b></a> ·
+  <a href="#whats-unique-in-star-sky"><b>Star sky✨️ Features</b></a> ·
   <a href="#download--install"><b>Download</b></a> ·
   <a href="#macros--client-commands"><b>Macros &amp; Commands</b></a> ·
   <a href="#platform-features"><b>Platform Features</b></a> ·
@@ -16,17 +20,17 @@
   <a href="#credits--licence"><b>Credits</b></a>
 </p>
 
-# StarSky✨
+# Star sky✨️
 
-**StarSky✨** is a customized native Rust port of **Minecraft: Java Edition 26.3** (protocol `777`) for Android, maintained by [@OnekkYt](https://github.com/OnekkYt).
+**Star sky✨️** is a customized native Rust port of **Minecraft: Java Edition 26.3** (protocol `777`) for Android, maintained by [@OnekkYt](https://github.com/OnekkYt).
 
-Built on top of [Starling](https://github.com/starling-client/starling) (`0.9.0`) and [Horizon](https://github.com/ludovic111/horizon), StarSky✨ runs natively without a JVM or OpenGL translation layer and adds **built-in bidirectional ViaVersion (`1.20.2 – 26.3`)**, a **cross-version villager trade fix**, **toggleable Fullbright everywhere**, and a **persistent Macros system with 1-tap HUD buttons** — packaged under its own Android ID (`io.github.onekk.starsky`) so it installs cleanly alongside other clients.
+Built on top of [Horizon](https://github.com/ludovic111/horizon), **Star sky✨️** runs natively without a JVM or OpenGL translation layer and adds **built-in bidirectional ViaVersion (`1.20.2 – 26.3`)**, a **cross-version villager trade fix**, **toggleable Fullbright everywhere**, **Mag Book v2 (high-DPI PDF/manga, 24 FPS MP4 video, and live PHP/HTML/JS sandboxed code books)**, and a **persistent Macros system with 1-tap HUD buttons** — packaged under its own Android ID (`io.github.onekk.starsky`) so it installs cleanly alongside other clients.
 
-> Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft. StarSky✨ contains no Minecraft code, assets or data: you need your own legally obtained copy of Minecraft: Java Edition 26.3.
+> Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft. Star sky✨️ contains no Minecraft code, assets or data: you need your own legally obtained copy of Minecraft: Java Edition 26.3.
 
 ---
 
-## What's unique in StarSky✨
+## What's unique in Star sky✨️
 
 ### 1. Integrated Bidirectional ViaVersion (`1.20.2 – 26.3`)
 Connect directly to multiplayer servers running **Minecraft 1.20.2 through 26.3** without external proxies:
@@ -47,31 +51,36 @@ Connect directly to multiplayer servers running **Minecraft 1.20.2 through 26.3*
 - **Control Hub → Macros tab:** create and manage macros right on your phone with **`+ New Macro`**, **`Edit`**, **`+ HUD`** (pins a draggable 1-tap touch button), **`Stop All`**, and native Android keyboard input.
 - **Client chat commands:** control macros directly from chat without sending anything to the server.
 
-### 5. Dedicated App Identity & Storage
-- **App label:** `StarSky✨`
+### 5. Dedicated App Identity & Persistent Storage
+- **App label:** `Star sky✨️`
 - **Application ID:** `io.github.onekk.starsky` (`io.github.onekk.starsky.dev` / `.preview` for variants)
-- **Shared storage folder:** `StarSky` (`StarSkyDev` / `StarSkyPreview` for variants) — installs side-by-side with Starling or Horizon Android without conflicts.
+- **Shared storage folder:** `StarSky` (`StarSkyDev` / `StarSkyPreview` for variants) — installs side-by-side without conflicts.
+- **Persistent Mojang game files:** once file access is allowed, prepared Minecraft 26.3 resources are stored in `StarSky/.resources` (shared across Release, Preview, and Dev builds), so updating or reinstalling **Star sky✨️** never has to re-download Minecraft from Mojang.
 - **APK output:** `StarSky-0.9.1-arm64-v8a.apk`
 
-### 6. Built-In Mag Book (Manga & PDF Reader, Toggleable)
-Native Rust rewrite of [OnekkYt/mag-book](https://github.com/OnekkYt/mag-book) integrated directly into the **StarSky✨ Launcher** and in-game:
-- **Launcher Mag Book tab:** import `.cbz`, `.zip`, `.pdf` (via Android's native `PdfRenderer`), or image files directly from your phone, batch-convert with RTL/LTR, 2-Page/1-Page, smart tall-strip webtoon splitting, 2-page spread splitting, and margin trimming, sync to the Cloud Backend, or read in full HD right inside the launcher.
-- **In-game HD Reader & Zero-Plugin Multiplayer:** right-clicking any `[Mag Book]` Written Book opens the full-resolution HD reader (hold **Shift + Right-click** or tap **Vanilla** for the Unicode Braille view), streams missing HD pages from the Cloud Backend, and speaks the `mangabook:*` Fabric/Paper companion protocol.
+### 6. Built-In Mag Book v2 (Manga, High-DPI PDF, MP4 Video & Live PHP/HTML/JS Code Books, Toggleable)
+Native Rust rewrite of [OnekkYt/mag-book](https://github.com/OnekkYt/mag-book) (**v2.1.1**) integrated directly into the **Star sky✨️ Launcher** and in-game:
+- **Crisp High-DPI PDFs & Manga (500% Zoom):** import `.pdf` (2400px high-DPI rendering via Android's `PdfRenderer` + automatic whitespace margin trimming), `.cbz`, `.zip`, or images, batch-convert with RTL/LTR, 2-Page/1-Page, smart tall-strip webtoon splitting, 2-page spread splitting, and up to **500% zoom**.
+- **24 FPS MP4 Video Books:** upload `.mp4` videos through the Mag Book v2 Cloud Backend (20 MB normal / 250 MB VIP limits) and watch them smoothly inside books using the off-thread prefetch `MBV2` player (`Play/Pause`, `Restart`, `Loop`, clickable seekbar).
+- **Code Books & Live PHP / HTML / CSS / JavaScript Sandbox:** open syntax-highlighted code books (PHP, HTML, JS, Java, Python, CSS, SQL, JSON, C++), tap **Run Live** to execute PHP, HTML/CSS, and interactive `<button onclick="...">` JavaScript directly inside books with live `mc_player()`, `mc_pos()`, and `mc_dimension()` bindings — strictly sandboxed with zero OS/file/network access and infinite-loop protection. Includes a 1-tap **PHP Demo** generator.
+- **Full v2 & Legacy v1 Compatibility + Zero-Plugin Multiplayer:** reads both `books_v2/` and legacy `books/`, handles `[Mag Book v2]`, `[Mag Book]`, and `[MangaBook]` Written Books (Shift + Right-click or **Vanilla** for Braille/plain code), uses a 2.6s multi-volume signing cooldown, supports cancelling active jobs, and speaks both v2 (`*_v2`) and v1 Fabric/Paper companion channels.
 - **Can be disabled anytime:** toggle **Enable Mag Book** or **Mag Book Cloud Sync** under **Launcher → Settings → Experimental Stuff** (or `/magbook disable` / `/magbook enable` in-game).
 
 ---
 
 ## Macros & client commands
 
-All client commands below are handled locally by StarSky✨ before anything is sent to a server.
+All client commands below are handled locally by Star sky✨️ before anything is sent to a server.
 
 | Command | Description |
 | --- | --- |
 | `/fullbright` or `/fb` | Toggle Fullbright on/off |
-| `/magbook` (`/mb`) | Open the in-game Mag Book Library |
-| `/magbook read <name>` | Open a book in the full-resolution HD reader |
+| `/magbook` (`/mb`) | Open the in-game Mag Book v2 Library |
+| `/magbook read <name>` | Open a manga/PDF, MP4 video, or Code Book |
 | `/magbook give <name>` | Write a library book to hotbar Book & Quill(s) (or add Written Book in singleplayer) |
-| `/magbook create <path>` | Convert a `.cbz`, `.zip`, `.pdf`, folder, or image and bind it |
+| `/magbook create <path>` | Convert a `.pdf`, `.mp4`, `.cbz`, `.zip`, code file, folder, or image and bind it |
+| `/magbook code [lang title \| code]` | Create a live Code Book (or launch the interactive PHP/HTML/JS demo with no args) |
+| `/magbook cancel` | Cancel any active conversion, MP4 upload, or multi-volume signing job |
 | `/magbook import` | Batch-convert everything in `mangabook/import/` |
 | `/magbook backend [url\|on\|off]` | View or configure the Mag Book Cloud Backend URL |
 | `/magbook enable` / `disable` | Enable or disable Mag Book integration |
@@ -99,8 +108,8 @@ Download the latest release from **[OnekkYt/StarSky Releases](https://github.com
 
 1. Download **`StarSky-0.9.1-arm64-v8a.apk`** (for most modern 64-bit Android phones; see [Android architectures](docs/android-armv7.md) for `armeabi-v7a`, `x86_64`, and `x86` notes).
 2. Open the APK on your phone and allow installing apps from your browser or file manager.
-3. Launch **StarSky✨** and sign in with a Microsoft account that owns Minecraft: Java Edition (or play offline; Ely.by and offline profiles are also supported — see [Android accounts](docs/android-accounts.md)).
-4. On first start, StarSky✨ downloads the official 26.3 files from Mojang and prepares them directly on your phone (no PC required).
+3. Launch **Star sky✨️** and sign in with a Microsoft account that owns Minecraft: Java Edition (or play offline; Ely.by and offline profiles are also supported — see [Android accounts](docs/android-accounts.md)).
+4. On first start, Star sky✨️ downloads the official 26.3 files from Mojang and prepares them directly on your phone (no PC required).
 
 **Requirements:** Android 8.0+ (API 26), a compatible Vulkan/OpenGL ES GPU driver, and ~2 GB of free storage.
 
@@ -108,13 +117,11 @@ Download the latest release from **[OnekkYt/StarSky Releases](https://github.com
 
 ## Platform features
 
-Inherited from **Starling 0.9.0** and **Horizon**:
-
 - **Integrated Android launcher:** profiles with isolated worlds, mods, and settings; built-in Horizon & Modrinth catalog; wardrobe for skins and capes; Experimental settings for ViaVersion and rendering.
 - **Full Java Edition 26.3 gameplay:** vanilla world generation, mobs, villagers, raids, redstone, commands, recipe book, and vanilla-compatible saves (upgrades worlds from 1.8 through 26.2).
 - **Touch & custom controls:** floating/fixed stick or D-pad, tap-to-interact or crosshair aim, F3 chords, gyroscope aiming, Bedrock inventory layout (toggleable), and full custom button editor (MCPE / GoyControl, presets, colors, multi-bindings) — see [Android controls](docs/android-controls.md).
 - **Servers & plugins:** online/offline servers and Velocity proxies, server resource packs, custom armor (ItemsAdder, Nexo), animated entity models (ModelEngine, BetterModel), dialogs, and anticheat-friendly movement modes (Free Direction, D-pad, Analog).
-- **Shaders & custom GPU drivers:** Iris and OptiFine shader packs (`StarSky/shaderpacks`) including Complementary, MakeUp, BSL, Photon, and Bliss with an Auto mobile profile, bundled **Starling Visuals** ([packaging/shaderpacks/starling-visuals](packaging/shaderpacks/starling-visuals)), plus experimental custom GPU drivers (`libadrenotools` on 64-bit ARM).
+- **Shaders & custom GPU drivers:** Iris and OptiFine shader packs (`StarSky/shaderpacks`) including Complementary, MakeUp, BSL, Photon, and Bliss with an Auto mobile profile, bundled visuals pack ([packaging/shaderpacks/starling-visuals](packaging/shaderpacks/starling-visuals)), plus experimental custom GPU drivers (`libadrenotools` on 64-bit ARM).
 - **Physical controllers & keyboard:** Android gamepads and native phone keyboard support with paste & command completion.
 - **Diagnostics:** local crash reports, exit history, graphics API recovery, and diagnostic ZIP export under **Options → Diagnostics** or by long-pressing the app icon — see [Android diagnostics](docs/android-diagnostics.md).
 
@@ -122,7 +129,7 @@ Inherited from **Starling 0.9.0** and **Horizon**:
 
 ## Mods
 
-StarSky✨ supports Horizon's mod API via the launcher catalog, in-game catalog, or by opening `.hmod` files directly:
+Star sky✨️ supports Horizon's mod API via the launcher catalog, in-game catalog, or by opening `.hmod` files directly:
 - **Content mods (`.hmod`):** data-only mods that load immediately without compilation. See [docs/mods.md](docs/mods.md).
 - **Native mods (64-bit ARM):** install from the catalog, then tap **Options → Mods → Compile** to fetch a library built for your build.
 
@@ -155,31 +162,31 @@ target/android/StarSky-0.9.1-arm64-v8a.apk
 
 Useful build flags:
 - `--abi armeabi-v7a | x86 | x86_64` — build for other ABIs
-- `--dev` / `--preview` — build `StarSky Dev` or `StarSky Preview` side-by-side
+- `--dev` / `--preview` — build `Star sky✨️ Dev` or `Star sky✨️ Preview` side-by-side
 - `--install` — install directly via `adb`
 - `--zip` — also package a `.apk.zip` archive
 
 ### Optional: prepare game resources on a computer
-The APK contains no Mojang files; normally StarSky✨ prepares them on the phone. To prepare resources on a desktop from your own copy of Minecraft: Java Edition 26.3 instead (verified against `research-lock.json`):
+The APK contains no Mojang files; normally Star sky✨️ prepares them on the phone. To prepare resources on a desktop from your own copy of Minecraft: Java Edition 26.3 instead (verified against `research-lock.json`):
 
 ```sh
 cargo run --release -p horizon-prepare -- --prepare --server-jar ~/Downloads/server.jar
 ```
 
-Zip `.local/horizon-client/26.3`, rename the archive to `.starling`, and open it with StarSky✨. Never commit or redistribute prepared resources.
+Zip `.local/horizon-client/26.3`, rename the archive to `.starling`, and open it with Star sky✨️. Never commit or redistribute prepared resources.
 
 ---
 
 ## Contributing
 
-Issues and pull requests for StarSky✨ features are welcome on [OnekkYt/StarSky](https://github.com/OnekkYt/StarSky/issues). See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines. Upstream engine/game changes belong in [Horizon](https://github.com/ludovic111/horizon) or [Starling](https://github.com/starling-client/starling).
+Issues and pull requests for Star sky✨️ features are welcome on [OnekkYt/StarSky](https://github.com/OnekkYt/StarSky/issues). See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines. Upstream engine/game changes belong in [Horizon](https://github.com/ludovic111/horizon).
 
 ---
 
 ## Credits & Licence
 
-- **StarSky✨:** [@OnekkYt](https://github.com/OnekkYt)
-- **Starling / Horizon Android:** [@JuanLuci](https://github.com/JuanLuci) and [@Vasysik](https://github.com/Vasysik)
+- **Star sky✨️:** [@OnekkYt](https://github.com/OnekkYt)
+- **Upstream Android port:** [@JuanLuci](https://github.com/JuanLuci) and [@Vasysik](https://github.com/Vasysik)
 - **Horizon:** [Ludovic Marie](https://lu4ovic.com) ([@ludovic111](https://github.com/ludovic111))
 
 Licensed under the [MIT License](LICENSE) for original project work. Third-party dependencies keep their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Minecraft is a trademark of Mojang Synergies AB; Minecraft code and assets belong to Mojang and Microsoft and are subject to the [Minecraft EULA](https://www.minecraft.net/en-us/eula).

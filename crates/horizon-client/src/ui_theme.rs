@@ -559,7 +559,7 @@ impl<'a> Ui<'a> {
         face: Face,
         px: f32,
         text: &str,
-        mut emit: impl FnMut(f32, f32, f32, f32, Rect),
+        mut emit: impl FnMut(f32, f32, f32, f32, Option<Rect>),
     ) -> f32 {
         with_cache(atlas, |c| {
             let (ascent, descent, scale, all_pack) = {
@@ -586,6 +586,18 @@ impl<'a> Ui<'a> {
             };
             let (mut pen, mut prev) = (0.0, None);
             for ch in unformatted(text) {
+                if ch == '\u{fe0f}' {
+                    continue;
+                }
+                if ch == '✨' {
+                    if let Some(base) = baseline {
+                        let s_px = (px * 0.94).max(6.0);
+                        emit(pen, base - px * 0.80, s_px, s_px, None);
+                    }
+                    pen += px * 0.96;
+                    prev = None;
+                    continue;
+                }
                 let is_pack = !ch.is_whitespace()
                     && c.fonts
                         .as_ref()
@@ -603,7 +615,7 @@ impl<'a> Ui<'a> {
                             base + y,
                             (g.right - g.left) * k,
                             (g.bottom - g.top) * k,
-                            rect,
+                            Some(rect),
                         );
                     }
                     pen += g.advance * k;
@@ -630,7 +642,7 @@ impl<'a> Ui<'a> {
                             base + g.top,
                             rect.w as f32,
                             rect.h as f32,
-                            rect,
+                            Some(rect),
                         );
                     }
                 }
@@ -671,9 +683,11 @@ impl<'a> Ui<'a> {
         let (x0, y0) = (self.px_x(x), self.px_y(y));
         let draw_line = if color >> 24 != 0 { Some(line) } else { None };
         let s = self.scale;
+        let atlas = self.atlas;
         let batch = &mut self.batch;
+        let mut sparkles: Vec<(f32, f32, f32)> = Vec::new();
         let width = Self::layout(
-            self.atlas,
+            atlas,
             self.scale,
             self.density,
             draw_line,
@@ -681,9 +695,17 @@ impl<'a> Ui<'a> {
             px,
             text,
             |gx, gy, w, h, rect| {
-                batch.rect_uv((x0 + gx) / s, (y0 + gy) / s, w / s, h / s, rect, color);
+                if let Some(rect) = rect {
+                    batch.rect_uv((x0 + gx) / s, (y0 + gy) / s, w / s, h / s, rect, color);
+                } else {
+                    sparkles.push((x0 + gx, y0 + gy, w));
+                }
             },
         );
+        let alpha = (color >> 24) as u8;
+        for (sx, sy, sw) in sparkles {
+            crate::android_control_theme::draw_sparkle_px(atlas, batch, sx, sy, sw, s, alpha);
+        }
         width / self.density
     }
     /// Text in a `1.45 × size` line box whose top is `y`.
@@ -738,9 +760,9 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     let small = (size * 0.25).clamp(micro(), 18.0);
     let block = size * 1.45 + small * 0.6 + small * 1.5;
     let top = (ui.h - block) / 2.0;
-    // Starling's name on its own app (Android), Horizon's everywhere else.
+    // Star sky✨️'s name on its own app (Android), Horizon's everywhere else.
     let (name, tagline) = if cfg!(target_os = "android") {
-        ("Starling", "Minecraft on Android, in Rust")
+        ("Star sky✨️", "Minecraft on Android, in Rust")
     } else {
         ("Horizon", "Rust based minecraft client")
     };

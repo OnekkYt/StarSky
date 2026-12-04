@@ -10,6 +10,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -67,7 +68,7 @@ public final class LauncherActivity extends Activity {
         } else if (file != null) {
             final AlertDialog copying =
                     new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                            .setMessage("Handing the file to Starling...")
+                            .setMessage("Handing the file to Star sky✨️...")
                             .setCancelable(false)
                             .show();
             receive(this, file, new Runnable() {
@@ -113,7 +114,7 @@ public final class LauncherActivity extends Activity {
         }
         // The game says why it starts again (the world's mods, the launcher...); else, generic.
         setContentView(new RestartView(this,
-                message != null && !message.isEmpty() ? message : "Starting Starling again…",
+                message != null && !message.isEmpty() ? message : "Starting Star sky✨️ again…",
                 restartLook(this)));
         View decor = getWindow().getDecorView();
         if (Build.VERSION.SDK_INT >= 30) {
@@ -167,6 +168,7 @@ public final class LauncherActivity extends Activity {
     private static final class RestartView extends View {
         private final String message;
         private final int[] look;
+        private final Drawable icon;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private final long start = SystemClock.uptimeMillis();
@@ -175,6 +177,13 @@ public final class LauncherActivity extends Activity {
             super(context);
             this.message = message;
             this.look = look;
+            Drawable loaded = null;
+            try {
+                loaded = context.getApplicationInfo().loadIcon(context.getPackageManager());
+            } catch (Exception e) {
+                // Fall back to empty plate if the icon cannot be loaded.
+            }
+            this.icon = loaded;
         }
 
         private static int alpha(int color, float a) {
@@ -222,32 +231,29 @@ public final class LauncherActivity extends Activity {
             float cx = w * 0.5f;
             float cy = Math.max(110f, Math.min(h * 0.37f, h - 150f));
             float size = Math.max(64f, Math.min(h * 0.19f, 88f));
-            // The mark: a ring, a plate, two pillars and the tilted bridge between them.
             float ring = size * 0.64f;
             rounded((cx - ring) * u, (cy - ring) * u, ring * 2 * u, ring * 2 * u, ring * 0.36f * u,
                     alpha(accent, 0.14f));
             stroke((cx - ring) * u, (cy - ring) * u, ring * 2 * u, ring * 2 * u, ring * 0.36f * u,
                     1.5f * u, alpha(accent, 0.38f));
-            float plateR = size * 0.46f;
-            rounded((cx - plateR) * u, (cy - plateR) * u, plateR * 2 * u, plateR * 2 * u,
-                    plateR * 0.32f * u, alpha(plate, 0.94f));
-            stroke((cx - plateR) * u, (cy - plateR) * u, plateR * 2 * u, plateR * 2 * u,
-                    plateR * 0.32f * u, 1.4f * u, alpha(plateBorder, 0.85f));
-            float barW = Math.max(size * 0.135f, 3f), barH = Math.max(size * 0.56f, 10f);
-            float offset = size * 0.185f;
-            rounded((cx - offset - barW / 2) * u, (cy - barH / 2) * u, barW * u, barH * u,
-                    barW / 2 * u, textColor);
-            rounded((cx + offset - barW / 2) * u, (cy - barH / 2) * u, barW * u, barH * u,
-                    barW / 2 * u, accent);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeWidth(Math.max(barW * 0.92f, 2.5f) * u);
-            paint.setColor(accent);
-            canvas.drawLine((cx - offset) * u, (cy + size * 0.065f) * u, (cx + offset) * u,
-                    (cy - size * 0.065f) * u, paint);
+            float iconHalf = size * 0.50f;
+            if (icon != null) {
+                icon.setBounds(
+                        Math.round((cx - iconHalf) * u),
+                        Math.round((cy - iconHalf) * u),
+                        Math.round((cx + iconHalf) * u),
+                        Math.round((cy + iconHalf) * u));
+                icon.draw(canvas);
+            } else {
+                float plateR = size * 0.46f;
+                rounded((cx - plateR) * u, (cy - plateR) * u, plateR * 2 * u, plateR * 2 * u,
+                        plateR * 0.32f * u, alpha(plate, 0.94f));
+                stroke((cx - plateR) * u, (cy - plateR) * u, plateR * 2 * u, plateR * 2 * u,
+                        plateR * 0.32f * u, 1.4f * u, alpha(plateBorder, 0.85f));
+            }
 
             float titleY = cy + size * 0.68f;
-            text("STARLING", cx * u, titleY * u, 24f * u,
+            text("Star sky✨️", cx * u, titleY * u, 24f * u,
                     Typeface.create("sans-serif-medium", Typeface.BOLD), textColor);
             float subY = titleY + 32f;
             text("RUST EDITION  •  ANDROID LAUNCHER", cx * u, subY * u, 11.5f * u,

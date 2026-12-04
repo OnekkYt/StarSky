@@ -105,7 +105,7 @@ fn run(resources: &Path, started: Instant) -> Result<(), String> {
         .ok_or("No Java runtime is available for this architecture.")?;
     let server_jar = crate::accounts::server_jar()
         .ok_or("The game files are not all there: download them again.")?;
-    let library = crate::platform::library_dir().ok_or("Starling cannot find its own files.")?;
+    let library = crate::platform::library_dir().ok_or("Star sky✨️ cannot find its own files.")?;
     let home = home();
     let kit = home.join("kit");
     unpack_kit(&kit)?;
@@ -241,6 +241,11 @@ pub fn drop_downloads(resources: &Path) {
     }
 }
 
+/// Atomically mirror prepared resources from `from` to `to` (leaving `from` intact while in use).
+pub fn mirror_resources(from: &Path, to: &Path) -> Result<(), String> {
+    install::stage_copy(from, to)
+}
+
 /// horizon-prepare copies into the kit's prepared folder: a link to `resources` stands in for
 /// it while it does.
 #[cfg(unix)]
@@ -343,7 +348,7 @@ fn crc32(bytes: &[u8]) -> u32 {
 /// The kit the app carries, over `dir` (its sources replaced, horizon-prepare's work kept).
 fn unpack_kit(dir: &Path) -> Result<(), String> {
     let bytes = crate::platform::asset("prepare-kit.zip")
-        .ok_or("Starling's preparer is missing from the app: install it again.")?;
+        .ok_or("Star sky✨️'s preparer is missing from the app: install it again.")?;
     install::reset_kit_sources(dir)?;
     unpack(&bytes, dir)
 }

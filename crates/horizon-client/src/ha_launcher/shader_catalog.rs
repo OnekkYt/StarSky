@@ -48,7 +48,7 @@ pub fn install(
     let v = version(&versions).ok_or("No downloadable shader ZIP is available")?;
     if !v.required.is_empty() {
         return Err(
-            "This shader requires additional projects which Horizon cannot install automatically"
+            "This shader requires additional projects which Star sky✨️ cannot install automatically"
                 .into(),
         );
     }

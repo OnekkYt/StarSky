@@ -417,7 +417,7 @@ fn download(build: &Build, version: &str, shared: &Mutex<Shared>) -> Result<Stri
         ));
     }
     if about["version"].as_str() != Some(version) {
-        return Err(format!("That build is not for Starling {version}."));
+        return Err(format!("That build is not for Star sky✨️ {version}."));
     }
     let want = about["sha256"].as_str().unwrap_or_default().to_owned();
     if want.len() != 64 {
@@ -745,7 +745,7 @@ fn compile_from_store(
     };
     let Some(own) = own_build() else {
         return Ok(FromStore::NotHere(
-            "This Starling doesn't say its build, so the mod store can't serve it.".into(),
+            "This Star sky✨️ doesn't say its build, so the mod store can't serve it.".into(),
         ));
     };
     let StoreWanted { mods: wanted, old } = store_wanted()?;
@@ -1866,7 +1866,7 @@ impl Game<'_> {
             Stage::Chosen(name) => {
                 acts.push(("Restart now".into(), Act::Restart));
                 danger = came_from(name).map(|host| {
-                    format!("This build came from {host}, not from Starling's server.")
+                    format!("This build came from {host}, not from Star sky✨️'s server.")
                 });
                 (
                     if name.starts_with(COMPILED) || name == NATIVE_LIBS {
@@ -1874,7 +1874,7 @@ impl Game<'_> {
                     } else {
                         format!("{} is ready", label(name))
                     },
-                    "It plays from the next start. If it closes before it shows, Starling starts \
+                    "It plays from the next start. If it closes before it shows, Star sky✨️ starts \
                      without it the time after."
                         .into(),
                 )
@@ -1905,7 +1905,7 @@ impl Game<'_> {
                 acts.push(("Build server...".into(), Act::Server));
                 danger = custom_host.map(|host| {
                     format!(
-                        "{host} is not Starling's server. The game it sends back runs with full \
+                        "{host} is not Star sky✨️'s server. The game it sends back runs with full \
                          access, including your worlds and your signed-in account. We take no \
                          responsibility for it."
                     )
@@ -1917,14 +1917,14 @@ impl Game<'_> {
                     ""
                 };
                 let server = custom_host.map_or_else(
-                    || "Starling's build server".to_owned(),
+                    || "Star sky✨️'s build server".to_owned(),
                     |host| format!("the build server at {host}"),
                 );
                 // Compile v2 (`compile`): with Starling's own service and an APK that plays a
                 // library per mod, each comes from the mod store, built once for this game.
                 let how = if custom_host.is_none() && loads_store_builds() {
                     format!(
-                        "Starling downloads a library of each native mod turned on, made for \
+                        "Star sky✨️ downloads a library of each native mod turned on, made for \
                          this game, from its mod store; {server} compiles the ones the store \
                          doesn't have yet, in a few minutes. Then the game restarts with them."
                     )
@@ -1939,7 +1939,7 @@ impl Game<'_> {
                     format!(
                         "A native mod runs with the game's full access: it can do anything the \
                          game can on this phone, so only compile mods you trust. {how} If it \
-                         closes before it shows, Starling starts without it the time \
+                         closes before it shows, Star sky✨️ starts without it the time \
                          after.{on_github}"
                     ),
                 )

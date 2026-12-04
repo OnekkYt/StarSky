@@ -26,6 +26,18 @@ pub fn set_shared_folder(folder: PathBuf) {
     let _ = SHARED_FOLDER.set(folder);
 }
 
+/// Where prepared Minecraft resources live (`<shared>/StarSky/.resources` when shared storage is
+/// allowed so updates and reinstalls never re-download from Mojang, else `private/resources`).
+static RESOURCES_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+/// The active prepared resources folder for both the launcher and the game.
+pub fn resources_dir() -> PathBuf {
+    RESOURCES_DIR
+        .get()
+        .cloned()
+        .unwrap_or_else(|| logging::private_home().join("resources"))
+}
+
 /// The native mods this start opened from their own libraries (Compile v2's folder, android_lib.rs),
 /// by id: the Mods page's top says them.
 static NATIVE_LIBS_OPENED: OnceLock<Vec<&'static str>> = OnceLock::new();
@@ -556,7 +568,7 @@ pub fn hide_keyboard() {
 pub fn restart_app() {
     restart_app_saying(&horizon_client::lang::get_or(
         "starling.restart.again",
-        "Starting Starling again…",
+        "Starting Star sky✨️ again…",
     ));
 }
 
@@ -762,6 +774,102 @@ fn game_folder(private: &Path, notes: &mut Vec<String>) -> PathBuf {
     }
     hide_from_gallery(shared);
     shared.clone()
+}
+
+/// Canonical persistent folder for prepared Mojang resources in shared storage:
+/// `<external-storage>/StarSky/.resources` (shared across Release, Preview, and Dev so
+/// updating, reinstalling, or switching variants never re-downloads Minecraft from Mojang).
+fn shared_resources_dir() -> Option<PathBuf> {
+    let shared = SHARED_FOLDER.get()?;
+    let base = shared
+        .parent()
+        .map(|p| p.join("StarSky"))
+        .unwrap_or_else(|| shared.clone());
+    Some(base.join(".resources"))
+}
+
+/// Choose where prepared Minecraft resources live without blocking startup:
+/// - If `<shared>/StarSky/.resources/horizon-resources.json` exists, use it immediately
+///   (and clean up any stale `private/resources` copy in the background).
+/// - If only `private/resources/horizon-resources.json` exists and shared storage is writable,
+///   use `private/resources` immediately for this launch and mirror it to shared storage on a
+///   background thread so every future update/reinstall finds it instantly.
+/// - If neither exists yet and shared storage is writable, return `<shared>/StarSky/.resources`
+///   so first-time preparation lands directly in persistent shared storage.
+/// - Otherwise fall back to `private/resources`.
+fn resolve_resources_dir(private: &Path, notes: &mut Vec<String>) -> PathBuf {
+    let private_res = private.join("resources");
+    let Some(shared_res) = shared_resources_dir() else {
+        return private_res;
+    };
+    let Some(shared_root) = shared_res.parent() else {
+        return private_res;
+    };
+    let probe = shared_root.join(".horizon-res-probe");
+    if let Err(e) = std::fs::create_dir_all(shared_root).and_then(|()| std::fs::write(&probe, b""))
+    {
+        notes.push(format!(
+            "Horizon: cannot use persistent resources in {}: {e}",
+            shared_root.display()
+        ));
+        return private_res;
+    }
+    let _ = std::fs::remove_file(&probe);
+    hide_from_gallery(shared_root);
+
+    let shared_ready = shared_res.join("horizon-resources.json").is_file();
+    let private_ready = private_res.join("horizon-resources.json").is_file();
+    if shared_ready {
+        let _ = std::fs::write(shared_res.join(".nomedia"), b"");
+        if private_ready {
+            let stale = private_res.clone();
+            let _ = std::thread::Builder::new()
+                .name("cleanup-old-resources".into())
+                .spawn(move || {
+                    if let Err(e) = std::fs::remove_dir_all(&stale) {
+                        log::warn!(
+                            "Horizon: could not remove old private resources {}: {e}",
+                            stale.display()
+                        );
+                    } else {
+                        log::info!(
+                            "Horizon: removed old private resources copy at {}",
+                            stale.display()
+                        );
+                    }
+                });
+        }
+        notes.push(format!(
+            "Horizon: reusing persistent resources in {}",
+            shared_res.display()
+        ));
+        return shared_res;
+    }
+    if private_ready {
+        let src = private_res.clone();
+        let dst = shared_res.clone();
+        notes.push(format!(
+            "Horizon: mirroring resources from {} to {} in the background",
+            src.display(),
+            dst.display()
+        ));
+        let _ = std::thread::Builder::new()
+            .name("mirror-resources".into())
+            .spawn(
+                move || match crate::preparer::mirror_resources(&src, &dst) {
+                    Ok(()) => log::info!(
+                        "Horizon: persistent resources mirrored to {}",
+                        dst.display()
+                    ),
+                    Err(e) => log::warn!(
+                        "Horizon: could not mirror resources to {}: {e}",
+                        dst.display()
+                    ),
+                },
+            );
+        return private_res;
+    }
+    shared_res
 }
 
 /// Copy the player's files to shared storage, then set the private copies aside.
@@ -1265,13 +1373,10 @@ pub fn args() -> Vec<String> {
 /// The game's command line and environment: `--resources` in the game folder, then
 /// `horizon-args.txt` there (written over adb for tests), which may override it: one argument per
 /// line, or `NAME=value` for an environment variable (`HORIZON_GPU_CULL=0`, `WGPU_BACKEND=...`).
-fn command_line(home: &Path) -> (Vec<String>, Vec<(String, String)>) {
-    let mut args = vec![
-        "--resources".to_owned(),
-        home.join("resources").display().to_string(),
-    ];
+fn command_line(private: &Path, resources: &Path) -> (Vec<String>, Vec<(String, String)>) {
+    let mut args = vec!["--resources".to_owned(), resources.display().to_string()];
     let mut env = Vec::new();
-    let text = std::fs::read_to_string(home.join("horizon-args.txt")).unwrap_or_default();
+    let text = std::fs::read_to_string(private.join("horizon-args.txt")).unwrap_or_default();
     for line in text.lines().map(str::trim) {
         if line.is_empty() || line.starts_with('#') {
             continue;
@@ -1581,6 +1686,8 @@ pub fn main(
     let _ = std::fs::create_dir_all(&private);
     let mut notes = Vec::new();
     let folder = game_folder(&private, &mut notes);
+    let resources = resolve_resources_dir(&private, &mut notes);
+    let _ = RESOURCES_DIR.set(resources.clone());
     // Horizon Android's launcher, or the game in the instance it chose: one of them a process.
     let chosen = crate::ha_launcher::start(&private, &folder);
     let home = match &chosen {
@@ -1598,7 +1705,7 @@ pub fn main(
     {
         hide_from_gallery(&home);
     }
-    let (args, env) = command_line(&private);
+    let (args, env) = command_line(&private, &resources);
     // SAFETY: no other thread of ours runs yet; the game reads these from its threads afterwards.
     unsafe {
         std::env::set_var("HORIZON_HOME", &home);

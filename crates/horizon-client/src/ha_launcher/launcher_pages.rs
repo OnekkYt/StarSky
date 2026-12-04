@@ -353,9 +353,11 @@ pub(super) enum Action {
     ToggleViaOlderClients,
     ToggleMagBookEnabled,
     ToggleMagBookCloud,
-    // Mag Book launcher page & HD reader actions
+    // Mag Book v2 launcher page, HD reader, MP4 player & live Code sandbox actions
     MagBookImportFile,
     MagBookConvertImport,
+    MagBookCancel,
+    MagBookCreateDemo,
     MagBookRefresh,
     MagBookOptRtl,
     MagBookOptSpread,
@@ -371,6 +373,14 @@ pub(super) enum Action {
     MagBookReaderRtl,
     MagBookReaderTheme,
     MagBookReaderZoom(i32),
+    MagBookVideoTogglePlay,
+    MagBookVideoRestart,
+    MagBookVideoToggleLoop,
+    MagBookVideoSeekPct(u8),
+    MagBookCodeToggleRun,
+    MagBookCodeRerun,
+    MagBookCodeScroll(i32),
+    MagBookCodeClickDom(usize),
     // Controls & Control Editor actions
     OpenControlEditor,
     CloseControlEditor,
@@ -1211,7 +1221,7 @@ impl Launcher {
         self.targets.push((eq_btn_rect, Action::OpenControlEditor));
 
         let brand_w = (eq_btn_rect[0] - 66.0).max(70.0);
-        ui.text(Face::SemiBold, 16.0, 54.0, 10.0, my3_text(), "StarSky");
+        ui.text(Face::SemiBold, 16.0, 54.0, 10.0, my3_text(), "Star sky✨️");
         let fitted_version = ui.fit_text(Face::Regular, 11.0, &self.app_version, brand_w);
         ui.text(
             Face::Regular,
@@ -1511,7 +1521,7 @@ impl Launcher {
                         [content_x + 12.0, btn_y + 4.0, play_w - 24.0, 26.0],
                         my3_text(),
                         if installed {
-                            "Starting StarSky…"
+                            "Starting Star sky✨️…"
                         } else {
                             "Opening setup…"
                         },
@@ -1526,7 +1536,7 @@ impl Launcher {
                         } else if installed {
                             "Play Minecraft 26.3"
                         } else {
-                            "Set up StarSky"
+                            "Set up Star sky✨️"
                         },
                         Action::Play,
                         true,
@@ -1807,7 +1817,7 @@ impl Launcher {
                     content_x + 64.0,
                     y + 45.0,
                     my3_accent(),
-                    "Horizon Built-in • Tap for versions, Modrinth info & screenshots",
+                    "Star sky✨️ Built-in • Tap for versions, Modrinth info & screenshots",
                 );
                 if let Some(c) = ui.clip_rect(card_rect) {
                     self.targets.push((c, Action::OpenBundledProject(id)));
@@ -2083,7 +2093,7 @@ impl Launcher {
                 x + 22.0,
                 y + 21.0,
                 my3_text(),
-                "Set up StarSky",
+                "Set up Star sky✨️",
             );
             ui.text(
                 Face::Regular,
@@ -2153,7 +2163,7 @@ impl Launcher {
                 x + 22.0,
                 y + 24.0,
                 my3_text(),
-                "Exit StarSky?",
+                "Exit Star sky✨️?",
             );
             let bw = (width - 52.0) * 0.5;
             button(
@@ -4985,7 +4995,7 @@ impl Launcher {
                     ),
                     (
                         "Export Active Control Preset",
-                        "Export current layout JSON to Horizon Reports & controls folder",
+                        "Export current layout JSON to Star sky✨️ Reports & controls folder",
                         SettingControl::Button("Export JSON", Action::ExportControlProfile, false),
                     ),
                     (
@@ -5556,7 +5566,7 @@ impl Launcher {
             let audio = self.audio.get_or_insert_with(|| {
                 let mut audio = crate::ha_launcher::client::audio::Audio::new(
                     &crate::ha_launcher::client::resource_source::ResourceSource::directory(
-                        crate::ha_launcher::client::logging::private_home().join("resources"),
+                        crate::android::resources_dir(),
                     ),
                 );
                 let settings = crate::ha_launcher::client::settings::Settings::load(
@@ -5617,7 +5627,7 @@ impl Launcher {
                         slug: (*id).to_owned(),
                         title: (*title).to_owned(),
                         summary: (*desc).to_owned(),
-                        author: "Horizon Built-in".into(),
+                        author: "Star sky✨️ Built-in".into(),
                         downloads: 0,
                         icon: None,
                         page: String::new(),
@@ -5854,6 +5864,18 @@ impl Launcher {
                 };
                 self.magbook.convert_import_folder(game_home, author);
             }
+            Some(Action::MagBookCancel) => {
+                self.magbook.cancel_operation();
+            }
+            Some(Action::MagBookCreateDemo) => {
+                let game_home = self.catalog.config.game_home(&self.home);
+                let author = if self.catalog.config.name.trim().is_empty() {
+                    "Player".to_owned()
+                } else {
+                    self.catalog.config.name.clone()
+                };
+                self.magbook.create_sample_php_book(&game_home, &author);
+            }
             Some(Action::MagBookRefresh) => {
                 let game_home = self.catalog.config.game_home(&self.home);
                 self.magbook.refresh(&game_home);
@@ -5877,7 +5899,12 @@ impl Launcher {
             Some(Action::MagBookRead(idx)) => {
                 if let Some(book_id) = self.magbook.books.get(idx).map(|b| b.book_id.clone()) {
                     let game_home = self.catalog.config.game_home(&self.home);
-                    self.magbook.open_book(&game_home, &book_id);
+                    let player = if self.catalog.config.name.trim().is_empty() {
+                        "Player".to_owned()
+                    } else {
+                        self.catalog.config.name.clone()
+                    };
+                    self.magbook.open_book(&game_home, &book_id, &player);
                 }
             }
             Some(Action::MagBookCloudSync(idx)) => {
@@ -5912,6 +5939,16 @@ impl Launcher {
             Some(Action::MagBookReaderZoom(pct_delta)) => {
                 self.magbook.reader_zoom(pct_delta as f32 / 100.0);
             }
+            Some(Action::MagBookVideoTogglePlay) => self.magbook.video_toggle_play(),
+            Some(Action::MagBookVideoRestart) => self.magbook.video_restart(),
+            Some(Action::MagBookVideoToggleLoop) => self.magbook.video_toggle_loop(),
+            Some(Action::MagBookVideoSeekPct(pct)) => {
+                self.magbook.video_seek_ratio(pct as f32 / 100.0);
+            }
+            Some(Action::MagBookCodeToggleRun) => self.magbook.code_toggle_run(),
+            Some(Action::MagBookCodeRerun) => self.magbook.code_rerun(),
+            Some(Action::MagBookCodeScroll(delta)) => self.magbook.code_scroll(delta),
+            Some(Action::MagBookCodeClickDom(idx)) => self.magbook.code_click_dom(idx),
             Some(Action::ToggleFastChunkUpload) => {
                 self.catalog.config.fast_chunk_upload = !self.catalog.config.fast_chunk_upload;
                 self.catalog.config.save(&self.home)?;
@@ -6195,7 +6232,7 @@ impl Launcher {
             Some(Action::GameFiles) => {
                 self.catalog.status = if crate::ha_launcher::platform::open_documents(crate::ha_launcher::document_store::ROOT) {
                     "Game files opened. Worlds, mods, packs, shaders and reports are available here."
-                } else { "Open system Files > Starling." }.into();
+                } else { "Open system Files > Star sky✨️." }.into();
             }
             Some(Action::WorldFiles) => {
                 let id = crate::ha_launcher::document_store::folder_id(
@@ -6204,7 +6241,7 @@ impl Launcher {
                 );
                 self.catalog.status = if crate::ha_launcher::platform::open_documents(&id) {
                     "In Android Files, select a complete world folder, then Copy to a folder you choose."
-                } else { "Open system Files > Starling > Worlds. Copy complete world folders while the game is closed." }.into();
+                } else { "Open system Files > Star sky✨️ > Worlds. Copy complete world folders while the game is closed." }.into();
             }
             Some(Action::WorkerLimit) => self.open_chooser(chooser::Kind::WorkerLimit),
             Some(Action::ChooseWorkerLimit(limit)) => {
@@ -6260,7 +6297,7 @@ impl Launcher {
                 self.catalog.status = if crate::ha_launcher::platform::open_documents(&id) {
                     "Opened in Files. Return here after copying files.".into()
                 } else {
-                    "Open the system Files app and choose Starling.".into()
+                    "Open the system Files app and choose Star sky✨️.".into()
                 };
             }
             Some(Action::Import(kind)) => {
@@ -6608,7 +6645,7 @@ impl Launcher {
                 self.catalog.status = if crate::ha_launcher::platform::open_documents("reports") {
                     "Opened Reports folder in system Files.".into()
                 } else {
-                    "Reports are saved in StarSky's diagnostics.".into()
+                    "Reports are saved in Star sky✨️'s diagnostics.".into()
                 };
             }
             Some(Action::ToggleOpenDirectly) => {
@@ -6616,11 +6653,11 @@ impl Launcher {
                 self.catalog.config.save(&self.home)?;
                 self.catalog.status = if self.catalog.config.open_directly {
                     format!(
-                        "StarSky now opens directly in profile {}. Press Launcher in the H menu or the pause menu to come back.",
+                        "Star sky✨️ now opens directly in profile {}. Press Launcher in the H menu or the pause menu to come back.",
                         self.catalog.config.profile + 1
                     )
                 } else {
-                    "StarSky opens in the launcher.".into()
+                    "Star sky✨️ opens in the launcher.".into()
                 };
             }
             Some(Action::ToggleLauncherAnimations) => {
@@ -6822,7 +6859,7 @@ impl Launcher {
                 );
                 self.anim.trigger_theme_pulse();
                 self.catalog.config.save(&self.home)?;
-                self.catalog.status = "Theme reset to Horizon default (Obsidian Violet).".into();
+                self.catalog.status = "Theme reset to Star sky✨️ default (Obsidian Violet).".into();
             }
             Some(Action::SkipIntro) => {
                 self.anim.intro_done = true;

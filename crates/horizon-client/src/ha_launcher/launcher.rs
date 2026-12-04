@@ -257,11 +257,11 @@ impl Launcher {
             return Ok(());
         }
         let window =
-            Arc::new(events.create_window(Window::default_attributes().with_title("StarSky✨"))?);
+            Arc::new(events.create_window(Window::default_attributes().with_title("Star sky✨️"))?);
         crate::ha_launcher::display::prepare(&window)?;
         // Starling's prepared resources, when there are any yet: the launcher shows before the
         // first preparing, with the theme's own faces (the boot screen's atlas).
-        let resources = crate::ha_launcher::client::logging::private_home().join("resources");
+        let resources = crate::android::resources_dir();
         let source = resources
             .join("assets/minecraft/textures/gui")
             .is_dir()
