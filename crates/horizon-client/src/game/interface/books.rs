@@ -362,6 +362,9 @@ impl Game<'_> {
         // ClientboundOpenBookPacket: setScreen(BookViewScreen) replaces the screen the
         // player had open (PikaNetwork shows its notices this way over an inventory),
         // which leaves the inventory or the creative tabs as Escape does.
+        if self.sign_edit.is_some() {
+            self.close_sign_editor();
+        }
         match self.screen {
             Screen::Inventory => {
                 self.close_container();

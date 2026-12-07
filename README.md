@@ -56,7 +56,7 @@ Connect directly to multiplayer servers running **Minecraft 1.20.2 through 26.3*
 - **Application ID:** `io.github.onekk.starsky` (`io.github.onekk.starsky.dev` / `.preview` for variants)
 - **Shared storage folder:** `StarSky` (`StarSkyDev` / `StarSkyPreview` for variants) — installs side-by-side without conflicts.
 - **Persistent Mojang game files:** once file access is allowed, prepared Minecraft 26.3 resources are backed up into a single fast sequential archive (`StarSky/.resources.pack`, shared across Release, Preview, and Dev builds), so updating or reinstalling **Star sky✨️** restores in ~2–4 seconds without re-downloading Minecraft from Mojang.
-- **APK output:** `StarSky-0.9.3-arm64-v8a.apk`
+- **APK output:** `StarSky-0.9.4-arm64-v8a.apk`
 
 ### 6. Built-In Mag Book v2 (Manga, High-DPI PDF, MP4 Video & Live PHP/HTML/JS Code Books, Toggleable)
 Native Rust rewrite of [OnekkYt/mag-book](https://github.com/OnekkYt/mag-book) (**v2.1.1**) integrated directly into the **Star sky✨️ Launcher** and in-game:
@@ -106,7 +106,7 @@ Separate steps with `;` or newlines:
 
 Download the latest release from **[OnekkYt/StarSky Releases](https://github.com/OnekkYt/StarSky/releases)**.
 
-1. Download **`StarSky-0.9.3-arm64-v8a.apk`** (for most modern 64-bit Android phones; see [Android architectures](docs/android-armv7.md) for `armeabi-v7a`, `x86_64`, and `x86` notes).
+1. Download **`StarSky-0.9.4-arm64-v8a.apk`** (for most modern 64-bit Android phones; see [Android architectures](docs/android-armv7.md) for `armeabi-v7a`, `x86_64`, and `x86` notes).
 2. Open the APK on your phone and allow installing apps from your browser or file manager.
 3. Launch **Star sky✨️** and sign in with a Microsoft account that owns Minecraft: Java Edition (or play offline; Ely.by and offline profiles are also supported — see [Android accounts](docs/android-accounts.md)).
 4. On first start, Star sky✨️ downloads the official 26.3 files from Mojang and prepares them directly on your phone (no PC required).
@@ -157,7 +157,7 @@ python3 packaging/android/build_apk.py --profile quick
 
 The built APK lands at:
 ```text
-target/android/StarSky-0.9.3-arm64-v8a.apk
+target/android/StarSky-0.9.4-arm64-v8a.apk
 ```
 
 Useful build flags:

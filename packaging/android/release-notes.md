@@ -1,25 +1,22 @@
-**Star sky✨️ v0.9.3: fixes preparation freeze on Android FUSE, fixes missing letters & golden ✨ sparkle color in setup UI, plus fast single-file persistent Minecraft backup (`StarSky/.resources.pack`), new Star sky✨️ icon & rebrand, and Mag Book v2.1.1.**
+**Star sky✨️ v0.9.4: fixes server anti-mod/join sign popup staying stuck open (now closes immediately on `ContainerClose`, block removal, `OpenScreen`, and `OpenBook`, matching vanilla Java Edition on PC).**
 
 ## Install / Update
 
-- Download **`StarSky-0.9.3-arm64-v8a.apk`** below and install it on modern 64-bit Android phones.
+- Download **`StarSky-0.9.4-arm64-v8a.apk`** below and install it on modern 64-bit Android phones.
 - **Other devices:** older 32-bit phones take `armeabi-v7a`; x86 tablets and emulators take `x86_64` or `x86`.
+- **Fast updates without Mojang re-download:** if you already allowed access to `StarSky`, your prepared Minecraft 26.3 files in `StarSky/.resources.pack` restore automatically in ~2–4 seconds.
 
-## What's Fixed & New in v0.9.3
+## What's Fixed in v0.9.4
 
-### Fixed Setup Freeze After `Sound assets ready` + Instant Persistent Updates
-- Fixed first-time preparation stalling after `"Sound assets ready"` on Android 11–15 FUSE storage by keeping active game resources on fast internal storage (instant 0.001s activation & 10× faster game loading) while streaming a single sequential uncompressed backup file (**`StarSky/.resources.pack`**) to shared storage in ~2–4 seconds in the background.
-- On future updates, reinstalls, or switching between Release/Preview/Dev builds, allowing file access automatically restores `StarSky/.resources.pack` in ~2–4 seconds with live MB progress — **zero Mojang re-download, zero Java preparation**.
-- Automatically cleans up any leftover loose `StarSky/.resources` staging folder from `v0.9.2`.
+### Instant Close for Server Join / Anti-Mod Sign Popups
+- Fixed `ContainerClose` (`ClientboundContainerClosePacket`) ignoring an open sign editor unless a dialog was open — matching vanilla `LocalPlayer.clientSideCloseContainer()` → `Minecraft.setScreen(null)` → `AbstractSignEditScreen.removed()` so the sign editor closes immediately and sends `ServerboundSignUpdate` back to the server just like on PC.
+- Also immediately closes the sign editor on the same packet when a server removes or replaces the sign block (`BlockUpdate` / `SectionBlocksUpdate`), or opens another screen (`OpenScreen` / `OpenBook`).
 
-### Fixed Missing Letters & Golden `✨` Sparkle Color
-- Fixed `ui_theme` atlas overflow permanently hiding glyphs with zero left bearing (`m`, `S`, `G`, `h`) during setup.
-- Fixed the `✨` sparkle glyph color encoding in `Star sky✨️` so it renders warm gold (`#FFD84D`) instead of cyan/blue.
-
-### Also Included from v0.9.2
-- **New `Star sky✨️` Icon & Full Rebrand** across Android app icons, launcher header, splash/boot screens, restart screen, dialogs, notifications, and translations.
-- **Mag Book v2.1.1 (Toggleable in Settings):** 2400px high-DPI PDF rendering + margin trimming, 500% zoom, 24 FPS `MBV2` MP4 video books, syntax-highlighted Code Books + sandboxed live PHP/HTML/CSS/JS execution with `mc_player()`/`mc_pos()`/`mc_dimension()`, and v2/v1 storage & wire protocol.
-- **Bidirectional ViaVersion (`1.20.2 – 26.3`), Villager Trade Fix, Toggleable Fullbright Everywhere, and Persistent Macros (`horizon-macros.json`).**
+## Also Included from v0.9.3
+- **Fast Single-File Persistent Minecraft Backup (`StarSky/.resources.pack`)** — keeps active resources on fast internal storage while backing up/restoring in ~2–4 seconds across updates and reinstalls.
+- **New `Star sky✨️` Icon & Full Rebrand** with golden `✨` rendering and fixed glyph atlas overflow.
+- **Mag Book v2.1.1 (Toggleable in Settings)** — 2400px high-DPI PDF, 500% zoom, 24 FPS `MBV2` MP4 video books, and live sandboxed PHP/HTML/CSS/JS Code Books.
+- **Bidirectional ViaVersion (`1.20.2 – 26.3`), Villager Trade Fix, Toggleable Fullbright Everywhere, and Persistent Macros.**
 
 ## Report a bug
 

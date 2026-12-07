@@ -3325,6 +3325,7 @@ impl Game<'_> {
         // A mod block's is the mod's own, as on the server.
         match self.new_block_entity_for_state(state) {
             Some(entity) => {
+                let is_sign = matches!(entity, BlockEntity::Sign(_));
                 let same = self.world.block_entities.get(&pos).is_some_and(|e| {
                     e.id() == entity.id() && !(other_block && matches!(e, BlockEntity::Mod(_)))
                 });
@@ -3333,6 +3334,9 @@ impl Game<'_> {
                         self.forget_block_entity_attachments(pos);
                     }
                     self.world.block_entities.replace(pos, entity);
+                    if !is_sign && self.sign_edit.as_ref().is_some_and(|e| e.pos == pos) {
+                        self.close_sign_editor();
+                    }
                 }
             }
             None => {
@@ -3340,6 +3344,9 @@ impl Game<'_> {
                     self.forget_block_entity_attachments(pos);
                 }
                 self.world.block_entities.remove(&pos);
+                if self.sign_edit.as_ref().is_some_and(|e| e.pos == pos) {
+                    self.close_sign_editor();
+                }
             }
         }
     }
@@ -5526,16 +5533,27 @@ impl Game<'_> {
             C::MerchantOffers(p) => self.remote_merchant_offers(p),
             C::ContainerClose(_) => {
                 // `LocalPlayer.clientSideCloseContainer` sets the screen to
-                // null, including dialogs and WaitingForResponseScreen. This
-                // differs from clearDialog, which restores the parent screen.
+                // null, including sign editors, books, chat, dialogs and
+                // WaitingForResponseScreen. Closing a sign editor mirrors
+                // `AbstractSignEditScreen.removed`, sending `ServerboundSignUpdate`.
                 let dialog = self.dialog_open();
                 if dialog {
                     self.close_dialogs();
-                    self.ui.chat_screen = None;
-                    self.book = None;
-                    self.sign_edit = None;
                 }
-                if !self.remote_lectern_closed() && (self.screen == Screen::Inventory || dialog) {
+                let sign_open = self.sign_edit.is_some();
+                if sign_open {
+                    self.close_sign_editor();
+                }
+                let lectern = self.remote_lectern_closed();
+                let overlay_open =
+                    self.ui.chat_screen.is_some() || (!lectern && self.book.is_some());
+                self.ui.chat_screen = None;
+                if !lectern {
+                    self.book = None;
+                }
+                if !lectern
+                    && (self.screen == Screen::Inventory || dialog || sign_open || overlay_open)
+                {
                     self.remote_close_local();
                     self.set_screen(Screen::Playing);
                     self.capture(true);
@@ -10636,6 +10654,9 @@ impl Game<'_> {
                 }));
                 return;
             }
+        }
+        if self.sign_edit.is_some() {
+            self.close_sign_editor();
         }
         self.set_screen(Screen::Inventory);
         self.capture(false);
