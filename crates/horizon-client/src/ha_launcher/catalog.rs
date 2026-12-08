@@ -129,7 +129,7 @@ pub struct Config {
     pub magbook_enabled: bool,
     #[serde(default = "default_true")]
     pub magbook_cloud_enabled: bool,
-    #[serde(default = "default_true")]
+    #[serde(default)]
     pub waypoints_enabled: bool,
     #[serde(default = "default_true")]
     pub waypoints_minimap: bool,
@@ -303,16 +303,13 @@ impl Config {
             config.magbook_cloud_enabled = crate::magbook::load_cloud_config(&game).cloud_enabled;
         }
         let wp_cfg = crate::waypoints::load_config(&game);
+        config.waypoints_enabled = crate::waypoints::is_mod_installed(&game);
         if crate::waypoints::saved_enabled_in(&game).is_some() {
-            config.waypoints_enabled = wp_cfg.enabled;
             config.waypoints_minimap = wp_cfg.minimap;
             config.waypoints_in_world = wp_cfg.in_world;
             config.waypoints_auto_death = wp_cfg.auto_death;
             config.waypoints_nether_link = wp_cfg.nether_link;
         } else {
-            if value.get("waypoints_enabled").is_none() {
-                config.waypoints_enabled = wp_cfg.enabled;
-            }
             if value.get("waypoints_minimap").is_none() {
                 config.waypoints_minimap = wp_cfg.minimap;
             }
@@ -1121,7 +1118,7 @@ impl Catalog {
                         enabled: true,
                         size_bytes: 0,
                         badge: "MOD",
-                        subtitle: format!("Built-in Horizon Mod  •  {b_desc}  •  {b_id}"),
+                        subtitle: format!("Star sky✨️ Mod  •  {b_desc}  •  {b_id}"),
                         mod_id: b_id.to_owned(),
                     });
                 }
@@ -1561,9 +1558,7 @@ impl Catalog {
         // Collect both direct icon URLs and Horizon/bundled items that need a Modrinth name search
         // for their PFP and description.
         let mut tasks: Vec<(String, String, Option<String>, Kind)> = Vec::new();
-        if self.page == Page::Mods
-            && self.config.mod_source == crate::ha_launcher::shader_catalog::Origin::Horizon
-        {
+        if self.page == Page::Mods {
             for (id, title, _) in crate::ha_launcher::client::mod_list::ANDROID_BUNDLED {
                 if !self.icons.contains_key(id) {
                     tasks.push((id.to_owned(), title.to_owned(), None, Kind::Mod));
@@ -2063,22 +2058,32 @@ impl Catalog {
         let mut settings = crate::ha_launcher::client::settings::Settings::load(&path);
         match item.kind {
             crate::ha_launcher::client::content_files::Kind::Mods => {
-                if !cfg!(target_pointer_width = "64") {
-                    self.status = "Sandboxed code mods require a 64-bit APK".into();
-                    return;
-                }
                 let mut on = crate::ha_launcher::client::mod_list::ModList::load(&game);
                 if let Some(bid) = item.file.strip_prefix("builtin:") {
-                    if item.enabled {
-                        on.enabled.remove(bid);
-                        on.disabled.insert(bid.to_owned());
-                    } else {
+                    let now_enabled = !item.enabled;
+                    if now_enabled {
                         on.disabled.remove(bid);
                         on.enabled.insert(bid.to_owned());
+                    } else {
+                        on.enabled.remove(bid);
+                        on.disabled.insert(bid.to_owned());
                     }
                     on.save(&game);
-                    self.status = "Selection saved for the next game launch".into();
+                    if bid == crate::waypoints::MOD_ID {
+                        self.config.waypoints_enabled = now_enabled;
+                        let _ = self.config.save(home);
+                        crate::waypoints::set_enabled_in(&game, now_enabled);
+                    }
+                    self.status = if now_enabled {
+                        format!("Installed & enabled {bid}.")
+                    } else {
+                        format!("Disabled & uninstalled {bid}.")
+                    };
                     self.refresh(home);
+                    return;
+                }
+                if !cfg!(target_pointer_width = "64") {
+                    self.status = "Sandboxed code mods require a 64-bit APK".into();
                     return;
                 }
                 // The id the game keys the switch by, read from the package (`package_mod_id`).
@@ -2124,6 +2129,11 @@ impl Catalog {
                 on.enabled.remove(bid);
                 on.disabled.insert(bid.to_owned());
                 on.save(&game);
+                if bid == crate::waypoints::MOD_ID {
+                    self.config.waypoints_enabled = false;
+                    let _ = self.config.save(home);
+                    crate::waypoints::set_enabled_in(&game, false);
+                }
                 return Ok(());
             }
             if item.file.starts_with("horizon-mods/")

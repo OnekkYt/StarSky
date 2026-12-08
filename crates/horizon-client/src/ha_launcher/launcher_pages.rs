@@ -1703,15 +1703,15 @@ impl Launcher {
                 );
             }
 
-            let bundled: Vec<_> = if page == Page::Mods
-                && self.catalog.config.mod_source
-                    == crate::ha_launcher::shader_catalog::Origin::Horizon
-            {
-                let query = self.catalog.query.to_lowercase();
+            let bundled: Vec<_> = if page == Page::Mods {
+                let query = self.catalog.query.trim().to_lowercase();
                 crate::ha_launcher::client::mod_list::ANDROID_BUNDLED
                     .into_iter()
-                    .filter(|(id, title, _)| {
-                        id.contains(&query) || title.to_lowercase().contains(&query)
+                    .filter(|(id, title, desc)| {
+                        query.is_empty()
+                            || id.contains(&query)
+                            || title.to_lowercase().contains(&query)
+                            || desc.to_lowercase().contains(&query)
                     })
                     .collect()
             } else {
@@ -1791,7 +1791,7 @@ impl Launcher {
                     );
                 }
 
-                // Badge chip ("Built-in • Tap for info")
+                // Badge chip ("Star sky✨️ Installable Mod • Tap for info")
                 let text_max = (content_w - 190.0).max(80.0);
                 let fitted_title = ui.fit_text(Face::SemiBold, 15.0, title, text_max);
                 let rich_desc = self
@@ -1822,7 +1822,7 @@ impl Launcher {
                     content_x + 64.0,
                     y + 45.0,
                     my3_accent(),
-                    "Star sky✨️ Built-in • Tap for versions, Modrinth info & screenshots",
+                    "Star sky✨️ Installable Mod • Tap for info & screenshots",
                 );
                 if let Some(c) = ui.clip_rect(card_rect) {
                     self.targets.push((c, Action::OpenBundledProject(id)));
@@ -3329,9 +3329,9 @@ impl Launcher {
                 .map_or_else(|| "Latest".to_owned(), |v| v.number.clone());
             if let Some(bundled) = modal.bundled_id {
                 if self.catalog.bundled_enabled.contains(bundled) {
-                    "Installed (Tap to Disable)".to_owned()
+                    "Installed (Tap to Uninstall)".to_owned()
                 } else {
-                    format!("Enable Built-in ({version})")
+                    "Install Mod".to_owned()
                 }
             } else if crate::ha_launcher::catalog::native_unsupported(&modal.project) {
                 "Native .hnmod temporarily unsupported on Android".to_owned()
@@ -5904,10 +5904,11 @@ impl Launcher {
                 self.catalog.config.waypoints_enabled = !self.catalog.config.waypoints_enabled;
                 self.catalog.config.save(&self.home)?;
                 self.catalog.config.apply_experimental_to_game(&self.home);
+                self.catalog.refresh(&self.home);
                 self.catalog.status = if self.catalog.config.waypoints_enabled {
-                    "Waypoints & Minimap mod enabled."
+                    "Xaero's Minimap & Waypoints installed and enabled."
                 } else {
-                    "Waypoints & Minimap mod disabled."
+                    "Xaero's Minimap & Waypoints disabled."
                 }
                 .into();
             }
@@ -7253,28 +7254,35 @@ impl Launcher {
     fn toggle_bundled_mod(&mut self, id: &'static str) -> Result<()> {
         let game = self.catalog.config.game_home(&self.home);
         let mut list = crate::ha_launcher::client::mod_list::ModList::load(&game);
-        let enabled = list.enabled.contains(id) && !list.disabled.contains(id);
-        if enabled {
-            list.enabled.remove(id);
-            list.disabled.insert(id.into());
-        } else {
+        let was_enabled = list.enabled.contains(id) && !list.disabled.contains(id);
+        let now_enabled = !was_enabled;
+        if now_enabled {
             list.disabled.remove(id);
             list.enabled.insert(id.into());
+        } else {
+            list.enabled.remove(id);
+            list.disabled.insert(id.into());
         }
         std::fs::create_dir_all(&game)?;
         std::fs::write(
             game.join(crate::ha_launcher::client::mod_list::FILE),
             list.serialize(),
         )?;
+        if id == crate::waypoints::MOD_ID {
+            self.catalog.config.waypoints_enabled = now_enabled;
+            let _ = self.catalog.config.save(&self.home);
+            crate::waypoints::set_enabled_in(&game, now_enabled);
+        }
         self.catalog.refresh(&self.home);
-        self.catalog.status = format!(
-            "Bundled {id} {}. Applies on Play; settings are in Options > Mods.",
-            if enabled {
-                "disabled"
-            } else {
-                "installed & enabled"
-            }
-        );
+        let title = crate::ha_launcher::client::mod_list::ANDROID_BUNDLED
+            .iter()
+            .find(|(bid, _, _)| *bid == id)
+            .map_or(id, |(_, title, _)| *title);
+        self.catalog.status = if now_enabled {
+            format!("Installed {title}! Applies on Play; manage in Installed > Mods.")
+        } else {
+            format!("Uninstalled {title}.")
+        };
         Ok(())
     }
 

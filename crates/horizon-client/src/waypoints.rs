@@ -9,7 +9,10 @@ use std::path::{Path, PathBuf};
 /// File name inside `game_home` storing all saved waypoints.
 pub const FILE_NAME: &str = "waypoints.json";
 
-/// `horizon.txt` preference keys for the built-in Waypoints & Minimap mod.
+/// Mod ID registered in `horizon-mods.txt` and the Star sky✨️ Launcher Mods catalog.
+pub const MOD_ID: &str = "xaero-waypoints";
+
+/// `horizon.txt` preference keys for the installable Waypoints & Minimap mod.
 pub const PREF_ENABLED: &str = "waypointsEnabled";
 pub const PREF_MINIMAP: &str = "waypointsMinimap";
 pub const PREF_IN_WORLD: &str = "waypointsInWorld";
@@ -36,7 +39,7 @@ pub const XAERO_COLORS: &[(&str, u32)] = &[
     ("gray", 0xADB5BD),
 ];
 
-/// Persistent configuration for the built-in Waypoints & Minimap mod (`horizon.txt`).
+/// Persistent configuration for the installable Waypoints & Minimap mod (`horizon-mods.txt` + `horizon.txt`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WaypointsConfig {
     pub enabled: bool,
@@ -49,7 +52,7 @@ pub struct WaypointsConfig {
 impl Default for WaypointsConfig {
     fn default() -> Self {
         Self {
-            enabled: true,
+            enabled: false,
             minimap: true,
             in_world: true,
             auto_death: true,
@@ -71,18 +74,45 @@ fn write_bool_pref(dir: &Path, key: &str, value: bool) {
     crate::ui_theme::set_preference(dir, key, Some(if value { "true" } else { "false" }));
 }
 
+/// Returns whether the installable Xaero's Minimap & Waypoints mod is enabled in `horizon-mods.txt`.
+pub fn is_mod_installed(dir: &Path) -> bool {
+    let list = crate::mod_list::ModList::load(dir);
+    list.enabled.contains(MOD_ID) && !list.disabled.contains(MOD_ID)
+}
+
+/// Installs or uninstalls the Xaero's Minimap & Waypoints mod in `horizon-mods.txt` and `horizon.txt`.
+pub fn set_mod_installed(dir: &Path, installed: bool) {
+    let mut list = crate::mod_list::ModList::load(dir);
+    if installed {
+        list.disabled.remove(MOD_ID);
+        list.enabled.insert(MOD_ID.to_owned());
+    } else {
+        list.enabled.remove(MOD_ID);
+        list.disabled.insert(MOD_ID.to_owned());
+    }
+    list.save(dir);
+    write_bool_pref(dir, PREF_ENABLED, installed);
+}
+
 pub fn saved_enabled_in(dir: &Path) -> Option<bool> {
+    let list = crate::mod_list::ModList::load(dir);
+    if list.enabled.contains(MOD_ID) {
+        return Some(!list.disabled.contains(MOD_ID));
+    }
+    if list.disabled.contains(MOD_ID) {
+        return Some(false);
+    }
     read_bool_pref(dir, PREF_ENABLED)
 }
 
 pub fn set_enabled_in(dir: &Path, enabled: bool) {
-    write_bool_pref(dir, PREF_ENABLED, enabled);
+    set_mod_installed(dir, enabled);
 }
 
 pub fn load_config(dir: &Path) -> WaypointsConfig {
     let d = WaypointsConfig::default();
     WaypointsConfig {
-        enabled: read_bool_pref(dir, PREF_ENABLED).unwrap_or(d.enabled),
+        enabled: saved_enabled_in(dir).unwrap_or(d.enabled),
         minimap: read_bool_pref(dir, PREF_MINIMAP).unwrap_or(d.minimap),
         in_world: read_bool_pref(dir, PREF_IN_WORLD).unwrap_or(d.in_world),
         auto_death: read_bool_pref(dir, PREF_AUTO_DEATH).unwrap_or(d.auto_death),
@@ -91,7 +121,7 @@ pub fn load_config(dir: &Path) -> WaypointsConfig {
 }
 
 pub fn save_config(dir: &Path, cfg: WaypointsConfig) {
-    write_bool_pref(dir, PREF_ENABLED, cfg.enabled);
+    set_mod_installed(dir, cfg.enabled);
     write_bool_pref(dir, PREF_MINIMAP, cfg.minimap);
     write_bool_pref(dir, PREF_IN_WORLD, cfg.in_world);
     write_bool_pref(dir, PREF_AUTO_DEATH, cfg.auto_death);
@@ -555,6 +585,8 @@ mod tests {
     #[test]
     fn config_preferences_roundtrip() {
         let dir = scratch();
+        assert!(!is_mod_installed(&dir));
+        assert!(!load_config(&dir).enabled);
         let cfg = WaypointsConfig {
             enabled: true,
             minimap: false,
@@ -563,9 +595,11 @@ mod tests {
             nether_link: true,
         };
         save_config(&dir, cfg);
+        assert!(is_mod_installed(&dir));
         assert_eq!(load_config(&dir), cfg);
         assert_eq!(saved_enabled_in(&dir), Some(true));
         set_enabled_in(&dir, false);
+        assert!(!is_mod_installed(&dir));
         assert_eq!(saved_enabled_in(&dir), Some(false));
         let _ = std::fs::remove_dir_all(&dir);
     }

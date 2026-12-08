@@ -190,11 +190,15 @@ pub(crate) mod client {
         }
     }
 
-    /// The game's mod list. Horizon Android's game carried mods of its own, which its Mods page
-    /// listed beside the installed ones; Starling's has none.
+    /// The game's mod list plus Star sky✨️'s installable bundled mods shown in Launcher > Mods
+    /// and Installed > Mods (off by default until the player taps Install).
     pub mod mod_list {
         pub use horizon_client::mod_list::*;
-        pub const ANDROID_BUNDLED: [(&str, &str, &str); 0] = [];
+        pub const ANDROID_BUNDLED: [(&str, &str, &str); 1] = [(
+            crate::waypoints::MOD_ID,
+            "Xaero's Minimap",
+            "Corner minimap, directional waypoint pins, 3D in-world beacons, auto Death Waypoints & Nether 8:1 link",
+        )];
     }
 
     /// Horizon Android mended its own engine data's structure files; Starling's prepared files
