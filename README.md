@@ -56,7 +56,7 @@ Connect directly to multiplayer servers running **Minecraft 1.20.2 through 26.3*
 - **Application ID:** `io.github.onekk.starsky` (`io.github.onekk.starsky.dev` / `.preview` for variants)
 - **Shared storage folder:** `StarSky` (`StarSkyDev` / `StarSkyPreview` for variants) — installs side-by-side without conflicts.
 - **Persistent Mojang game files:** once file access is allowed, prepared Minecraft 26.3 resources are backed up into a single fast sequential archive (`StarSky/.resources.pack`, shared across Release, Preview, and Dev builds), so updating or reinstalling **Star sky✨️** restores in ~2–4 seconds without re-downloading Minecraft from Mojang.
-- **APK output:** `StarSky-0.9.4-arm64-v8a.apk`
+- **APK output:** `StarSky-0.9.5-arm64-v8a.apk`
 
 ### 6. Built-In Mag Book v2 (Manga, High-DPI PDF, MP4 Video & Live PHP/HTML/JS Code Books, Toggleable)
 Native Rust rewrite of [OnekkYt/mag-book](https://github.com/OnekkYt/mag-book) (**v2.1.1**) integrated directly into the **Star sky✨️ Launcher** and in-game:
@@ -65,6 +65,13 @@ Native Rust rewrite of [OnekkYt/mag-book](https://github.com/OnekkYt/mag-book) (
 - **Code Books & Live PHP / HTML / CSS / JavaScript Sandbox:** open syntax-highlighted code books (PHP, HTML, JS, Java, Python, CSS, SQL, JSON, C++), tap **Run Live** to execute PHP, HTML/CSS, and interactive `<button onclick="...">` JavaScript directly inside books with live `mc_player()`, `mc_pos()`, and `mc_dimension()` bindings — strictly sandboxed with zero OS/file/network access and infinite-loop protection. Includes a 1-tap **PHP Demo** generator.
 - **Full v2 & Legacy v1 Compatibility + Zero-Plugin Multiplayer:** reads both `books_v2/` and legacy `books/`, handles `[Mag Book v2]`, `[Mag Book]`, and `[MangaBook]` Written Books (Shift + Right-click or **Vanilla** for Braille/plain code), uses a 2.6s multi-volume signing cooldown, supports cancelling active jobs, and speaks both v2 (`*_v2`) and v1 Fabric/Paper companion channels.
 - **Can be disabled anytime:** toggle **Enable Mag Book** or **Mag Book Cloud Sync** under **Launcher → Settings → Experimental Stuff** (or `/magbook disable` / `/magbook enable` in-game).
+
+### 7. Built-In Xaero's Minimap–Style Waypoints & Minimap (`waypoints.json`, Toggleable)
+- **Live Corner Minimap:** top-right terrain minimap with directional clamped waypoint pins and a live coordinate + dimension bar underneath.
+- **3D In-World Waypoint Beacons:** vertical colored light beams, crisp initials badges, and live distance/name pills projected directly into the 3D world.
+- **Auto Death Waypoints & Nether ↔ Overworld 8:1 Link:** automatically drops a crimson `Latest Death` marker on death and scales Overworld/Nether waypoints 8:1 across dimensions.
+- **Per-World / Per-Server Storage & 16 Color Presets:** saved cleanly in `waypoints.json` and managed from **Control Hub → Waypoints**, custom HUD buttons (`action:starling.waypoints`, `action:starling.add_waypoint`, `action:starling.minimap`), or `/wp` chat commands.
+- **Toggleable in Launcher & In-Game:** enable or disable the mod, corner minimap, 3D beacons, auto death markers, or Nether 8:1 link from **Launcher → Settings → Experimental Stuff** or **Control Hub → Waypoints**.
 
 ---
 
@@ -75,6 +82,13 @@ All client commands below are handled locally by Star sky✨️ before anything 
 | Command | Description |
 | --- | --- |
 | `/fullbright` or `/fb` | Toggle Fullbright on/off |
+| `/wp` (`/waypoints`) | Open the in-game Waypoints & Minimap manager |
+| `/wp add <name> [x y z] [color]` | Add a waypoint here (or at `x y z`) with an optional color |
+| `/wp list` / `/wp del <name>` | List or delete waypoints for the current world/server |
+| `/wp toggle <name>` / `/wp color <name> [color]` | Toggle visibility or change a waypoint's color |
+| `/wp tp <name>` | Teleport to a saved waypoint (`/tp @s x y z`) |
+| `/wp minimap` / `beacons` / `death` / `nether` | Toggle corner minimap, 3D beacons, auto death markers, or 8:1 link |
+| `/wp enable` / `disable` | Enable or disable the entire Waypoints & Minimap mod |
 | `/magbook` (`/mb`) | Open the in-game Mag Book v2 Library |
 | `/magbook read <name>` | Open a manga/PDF, MP4 video, or Code Book |
 | `/magbook give <name>` | Write a library book to hotbar Book & Quill(s) (or add Written Book in singleplayer) |
@@ -106,7 +120,7 @@ Separate steps with `;` or newlines:
 
 Download the latest release from **[OnekkYt/StarSky Releases](https://github.com/OnekkYt/StarSky/releases)**.
 
-1. Download **`StarSky-0.9.4-arm64-v8a.apk`** (for most modern 64-bit Android phones; see [Android architectures](docs/android-armv7.md) for `armeabi-v7a`, `x86_64`, and `x86` notes).
+1. Download **`StarSky-0.9.5-arm64-v8a.apk`** (for most modern 64-bit Android phones; see [Android architectures](docs/android-armv7.md) for `armeabi-v7a`, `x86_64`, and `x86` notes).
 2. Open the APK on your phone and allow installing apps from your browser or file manager.
 3. Launch **Star sky✨️** and sign in with a Microsoft account that owns Minecraft: Java Edition (or play offline; Ely.by and offline profiles are also supported — see [Android accounts](docs/android-accounts.md)).
 4. On first start, Star sky✨️ downloads the official 26.3 files from Mojang and prepares them directly on your phone (no PC required).

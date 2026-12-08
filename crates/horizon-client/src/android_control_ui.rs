@@ -33,6 +33,19 @@ pub struct MacroDialogState {
     pub delete_armed: bool,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WaypointUiItem {
+    pub id: String,
+    pub name: String,
+    pub initials: String,
+    pub coords: String,
+    pub dimension: String,
+    pub distance: String,
+    pub color: u32,
+    pub enabled: bool,
+    pub is_death: bool,
+}
+
 pub struct TouchUi {
     /// GUI-space offset below the title screen account button; zero in game.
     pub utility_offset_y: f32,
@@ -63,6 +76,13 @@ pub struct TouchUi {
     pub hud_macro_ids: Vec<String>,
     /// Active Add/Edit Macro dialog in the Control Hub.
     pub macro_dialog: Option<MacroDialogState>,
+    /// Mirrored built-in Waypoints & Minimap state for the Control Hub's Waypoints tab.
+    pub waypoints_enabled: bool,
+    pub waypoints_minimap: bool,
+    pub waypoints_in_world: bool,
+    pub waypoints_auto_death: bool,
+    pub waypoints_nether_link: bool,
+    pub waypoints: Vec<WaypointUiItem>,
     slider_gesture: Option<(u64, [f32; 2], InGameMenuAction)>,
     pub sensitivity_dragging: bool,
     /// The pointer-size slider of the Aiming tab is being dragged.
@@ -140,6 +160,12 @@ impl Default for TouchUi {
             active_repeat_macros: Vec::new(),
             hud_macro_ids: Vec::new(),
             macro_dialog: None,
+            waypoints_enabled: true,
+            waypoints_minimap: true,
+            waypoints_in_world: true,
+            waypoints_auto_death: true,
+            waypoints_nether_link: true,
+            waypoints: Vec::new(),
             slider_gesture: None,
             sensitivity_dragging: false,
             pointer_size_dragging: false,
@@ -263,6 +289,26 @@ pub enum InGameMenuAction {
     DeleteMacro(String),
     /// Send a custom keyboard key, mouse button/scroll, or gameplay action token immediately.
     SendCustomInput(String),
+    /// Toggle the built-in Waypoints & Minimap mod on/off.
+    ToggleWaypointsEnabled,
+    /// Toggle the Xaero-style corner minimap on/off.
+    ToggleWaypointsMinimap,
+    /// Toggle 3D in-world waypoint beacons on/off.
+    ToggleWaypointsInWorld,
+    /// Toggle automatic Death Waypoints on/off.
+    ToggleWaypointsAutoDeath,
+    /// Toggle Nether <-> Overworld 8:1 coordinate linking on/off.
+    ToggleWaypointsNetherLink,
+    /// Quick-add a waypoint at the player's current position.
+    QuickAddWaypointHere,
+    /// Toggle visibility of a saved waypoint by id.
+    ToggleWaypoint(String),
+    /// Cycle the color preset of a saved waypoint by id.
+    CycleWaypointColor(String),
+    /// Teleport to a saved waypoint by id (sends `/tp @s x y z`).
+    TeleportWaypoint(String),
+    /// Delete a saved waypoint by id.
+    DeleteWaypoint(String),
 }
 
 fn key_code_to_char(code: KeyCode) -> Option<char> {
@@ -2514,11 +2560,11 @@ impl TouchUi {
                 return Some(InGameMenuAction::Close);
             }
 
-            // Left Sidebar Category Tabs (Recommended, Controls, Aiming, Buttons, Advanced, Macros)
+            // Left Sidebar Category Tabs (Recommended, Controls, Aiming, Buttons, Advanced, Macros, Waypoints)
             let tab_start_y = dy + 52.0;
-            for ti in 0..6u8 {
-                let ty = tab_start_y + ti as f32 * 33.0;
-                if inside([dx + 10.0, ty, side_w - 16.0, 30.0]) {
+            for ti in 0..7u8 {
+                let ty = tab_start_y + ti as f32 * 30.0;
+                if inside([dx + 10.0, ty, side_w - 16.0, 27.0]) {
                     if self.hub_tab != ti {
                         self.hub_tab = ti;
                         self.hub_scroll = 0.0;
@@ -2912,7 +2958,7 @@ impl TouchUi {
                     return Some(InGameMenuAction::OpenLogs);
                 }
             }
-            _ => {
+            5 => {
                 // Tab 5: Macros
                 let bar_y = body_y + 18.0;
                 let has_repeats = !self.active_repeat_macros.is_empty();
@@ -2957,6 +3003,61 @@ impl TouchUi {
                     }
                     self.floating_menu = false;
                     return Some(InGameMenuAction::RunMacro(entry.id.clone()));
+                }
+            }
+            _ => {
+                // Tab 6: Waypoints & Minimap (Xaero-style)
+                let bar_y = body_y + 18.0;
+                if inside([cx, bar_y, cw, 32.0]) {
+                    return Some(InGameMenuAction::QuickAddWaypointHere);
+                }
+                let gap = 6.0;
+                let t1_y = body_y + 56.0;
+                let pw3 = (cw - gap * 2.0) / 3.0;
+                if inside([cx, t1_y, pw3, 26.0]) {
+                    return Some(InGameMenuAction::ToggleWaypointsEnabled);
+                }
+                if inside([cx + pw3 + gap, t1_y, pw3, 26.0]) {
+                    return Some(InGameMenuAction::ToggleWaypointsMinimap);
+                }
+                if inside([cx + (pw3 + gap) * 2.0, t1_y, pw3, 26.0]) {
+                    return Some(InGameMenuAction::ToggleWaypointsInWorld);
+                }
+                let t2_y = body_y + 88.0;
+                let pw2 = (cw - gap) * 0.5;
+                if inside([cx, t2_y, pw2, 26.0]) {
+                    return Some(InGameMenuAction::ToggleWaypointsAutoDeath);
+                }
+                if inside([cx + pw2 + gap, t2_y, pw2, 26.0]) {
+                    return Some(InGameMenuAction::ToggleWaypointsNetherLink);
+                }
+                let list_y = body_y + 122.0;
+                let row_h = 50.0;
+                let step = 56.0;
+                for (idx, wp) in self.waypoints.iter().enumerate() {
+                    let ry = list_y + idx as f32 * step;
+                    if !inside([cx, ry, cw, row_h]) {
+                        continue;
+                    }
+                    let swatch_r = [cx + 8.0, ry + 11.0, 28.0, 28.0];
+                    let del_r = [cx + cw - 40.0, ry + 12.0, 32.0, 26.0];
+                    let tp_r = [cx + cw - 76.0, ry + 12.0, 32.0, 26.0];
+                    let col_r = [cx + cw - 114.0, ry + 12.0, 34.0, 26.0];
+                    let vis_r = [cx + cw - 154.0, ry + 12.0, 36.0, 26.0];
+                    if inside(del_r) {
+                        return Some(InGameMenuAction::DeleteWaypoint(wp.id.clone()));
+                    }
+                    if inside(tp_r) {
+                        self.floating_menu = false;
+                        return Some(InGameMenuAction::TeleportWaypoint(wp.id.clone()));
+                    }
+                    if inside(col_r) || inside(swatch_r) {
+                        return Some(InGameMenuAction::CycleWaypointColor(wp.id.clone()));
+                    }
+                    if inside(vis_r) {
+                        return Some(InGameMenuAction::ToggleWaypoint(wp.id.clone()));
+                    }
+                    return Some(InGameMenuAction::ToggleWaypoint(wp.id.clone()));
                 }
             }
         }
@@ -3172,31 +3273,32 @@ impl TouchUi {
         ui.border(done_r[0], done_r[1], done_r[2], done_r[3], 9.0, border_c);
         ui.centered_fit(Face::SemiBold, 11.0, done_r, text_c, "Done");
 
-        // Left Sidebar Navigation Tabs (Recommended, Controls, Aiming, Buttons, Advanced, Macros)
-        let tabs: [(Icon, &str); 6] = [
+        // Left Sidebar Navigation Tabs (Recommended, Controls, Aiming, Buttons, Advanced, Macros, Waypoints)
+        let tabs: [(Icon, &str); 7] = [
             (Icon::HorizonLogo, "Recommended"),
             (Icon::Gamepad, "Controls"),
             (Icon::Crosshair, "Aiming"),
             (Icon::MicrosoftGrid, "Buttons"),
             (Icon::Flask, "Advanced"),
             (Icon::Terminal, "Macros"),
+            (Icon::Sparkles, "Waypoints"),
         ];
         let tab_start_y = dy + 52.0;
         for (ti, (ic, lbl)) in tabs.into_iter().enumerate() {
-            let ty = tab_start_y + ti as f32 * 33.0;
+            let ty = tab_start_y + ti as f32 * 30.0;
             let active = self.hub_tab == ti as u8;
-            let tr = [dx + 10.0, ty, side_w - 18.0, 30.0];
+            let tr = [dx + 10.0, ty, side_w - 18.0, 27.0];
             if active {
-                ui.rounded(tr[0], tr[1], tr[2], tr[3], 9.0, accent);
-                ui.rounded(tr[0] - 4.0, tr[1] + 6.0, 3.0, 18.0, 1.5, accent_hi);
+                ui.rounded(tr[0], tr[1], tr[2], tr[3], 8.0, accent);
+                ui.rounded(tr[0] - 4.0, tr[1] + 5.0, 3.0, 17.0, 1.5, accent_hi);
             }
             let fg = if active { text_c } else { muted_c };
-            ui.icon(ic, tr[0] + 9.0, tr[1] + 8.0, 14.0, fg);
+            ui.icon(ic, tr[0] + 9.0, tr[1] + 6.5, 14.0, fg);
             ui.text(
                 if active { Face::SemiBold } else { Face::Medium },
-                10.4,
+                10.2,
                 tr[0] + 28.0,
-                tr[1] + 7.0,
+                tr[1] + 6.0,
                 fg,
                 lbl,
             );
@@ -3210,7 +3312,8 @@ impl TouchUi {
             2 => 470.0,
             3 => 350.0,
             4 => 340.0,
-            _ => (68.0 + self.cached_macros.len() as f32 * 60.0).max(160.0),
+            5 => (68.0 + self.cached_macros.len() as f32 * 60.0).max(160.0),
+            _ => (130.0 + self.waypoints.len().max(1) as f32 * 56.0).max(200.0),
         };
         let max_scroll = (content_height - body_h).max(0.0);
         self.hub_max_scroll.set(max_scroll);
@@ -4191,7 +4294,7 @@ impl TouchUi {
                     "Open Logs",
                 );
             }
-            _ => {
+            5 => {
                 // Tab 5: Macros
                 ui.text(
                     Face::SemiBold,
@@ -4318,6 +4421,221 @@ impl TouchUi {
                     ui.rounded(edit_r[0], edit_r[1], edit_r[2], edit_r[3], 8.0, sidebar_bg);
                     ui.border(edit_r[0], edit_r[1], edit_r[2], edit_r[3], 8.0, border_c);
                     ui.centered_fit(Face::SemiBold, 9.6, edit_r, text_c, "Edit");
+                }
+            }
+            _ => {
+                // Tab 6: Waypoints & Minimap (Xaero-style)
+                ui.text(
+                    Face::SemiBold,
+                    10.2,
+                    cx,
+                    body_y,
+                    muted_c,
+                    "WAYPOINTS & MINIMAP (XAERO-STYLE, OR USE /wp)",
+                );
+                let bar_y = body_y + 18.0;
+                ui.rounded(cx, bar_y, cw, 32.0, 10.0, accent);
+                ui.centered_fit(
+                    Face::SemiBold,
+                    10.6,
+                    [cx, bar_y, cw, 32.0],
+                    text_c,
+                    "+ Add Waypoint Here",
+                );
+
+                let draw_pill = |ui: &mut Ui<'_>, r: [f32; 4], on: bool, label: &str| {
+                    ui.rounded(
+                        r[0],
+                        r[1],
+                        r[2],
+                        r[3],
+                        8.0,
+                        if on { card_sel } else { sidebar_bg },
+                    );
+                    ui.border(
+                        r[0],
+                        r[1],
+                        r[2],
+                        r[3],
+                        8.0,
+                        if on { accent } else { border_c },
+                    );
+                    ui.centered_fit(
+                        Face::SemiBold,
+                        9.2,
+                        r,
+                        if on { accent_hi } else { muted_c },
+                        label,
+                    );
+                };
+
+                let gap = 6.0;
+                let t1_y = body_y + 56.0;
+                let pw3 = (cw - gap * 2.0) / 3.0;
+                draw_pill(
+                    &mut ui,
+                    [cx, t1_y, pw3, 26.0],
+                    self.waypoints_enabled,
+                    if self.waypoints_enabled {
+                        "Mod: ON"
+                    } else {
+                        "Mod: OFF"
+                    },
+                );
+                draw_pill(
+                    &mut ui,
+                    [cx + pw3 + gap, t1_y, pw3, 26.0],
+                    self.waypoints_minimap,
+                    if self.waypoints_minimap {
+                        "Minimap: ON"
+                    } else {
+                        "Minimap: OFF"
+                    },
+                );
+                draw_pill(
+                    &mut ui,
+                    [cx + (pw3 + gap) * 2.0, t1_y, pw3, 26.0],
+                    self.waypoints_in_world,
+                    if self.waypoints_in_world {
+                        "3D: ON"
+                    } else {
+                        "3D: OFF"
+                    },
+                );
+
+                let t2_y = body_y + 88.0;
+                let pw2 = (cw - gap) * 0.5;
+                draw_pill(
+                    &mut ui,
+                    [cx, t2_y, pw2, 26.0],
+                    self.waypoints_auto_death,
+                    if self.waypoints_auto_death {
+                        "Auto Death: ON"
+                    } else {
+                        "Auto Death: OFF"
+                    },
+                );
+                draw_pill(
+                    &mut ui,
+                    [cx + pw2 + gap, t2_y, pw2, 26.0],
+                    self.waypoints_nether_link,
+                    if self.waypoints_nether_link {
+                        "Nether 8:1 Link: ON"
+                    } else {
+                        "Nether 8:1 Link: OFF"
+                    },
+                );
+
+                let list_y = body_y + 122.0;
+                let row_h = 50.0;
+                let step = 56.0;
+                if self.waypoints.is_empty() {
+                    ui.rounded(cx, list_y, cw, 54.0, 11.0, card_bg);
+                    ui.border(cx, list_y, cw, 54.0, 11.0, border_c);
+                    ui.centered_fit(
+                        Face::Regular,
+                        9.8,
+                        [cx + 10.0, list_y, cw - 20.0, 54.0],
+                        muted_c,
+                        "No waypoints yet. Tap + Add Waypoint Here or run /wp add <name>.",
+                    );
+                }
+                for (idx, wp) in self.waypoints.iter().enumerate() {
+                    let ry = list_y + idx as f32 * step;
+                    let swatch_c = color::hex(wp.color, if wp.enabled { 255 } else { 115 });
+                    ui.rounded(
+                        cx,
+                        ry,
+                        cw,
+                        row_h,
+                        11.0,
+                        if wp.enabled { card_bg } else { sidebar_bg },
+                    );
+                    ui.stroke_rounded(
+                        cx,
+                        ry,
+                        cw,
+                        row_h,
+                        11.0,
+                        if wp.is_death { 1.4 } else { 1.0 },
+                        if wp.is_death { danger_c } else { border_c },
+                    );
+
+                    // Colored initials badge (Xaero style)
+                    let swatch_r = [cx + 8.0, ry + 11.0, 28.0, 28.0];
+                    ui.rounded(
+                        swatch_r[0],
+                        swatch_r[1],
+                        swatch_r[2],
+                        swatch_r[3],
+                        8.0,
+                        swatch_c,
+                    );
+                    ui.centered_fit(Face::SemiBold, 10.0, swatch_r, text_c, &wp.initials);
+
+                    let name_preview: String = if wp.name.chars().count() > 18 {
+                        format!("{}...", wp.name.chars().take(15).collect::<String>())
+                    } else {
+                        wp.name.clone()
+                    };
+                    let sub_line = format!("{} • {} • {}", wp.coords, wp.dimension, wp.distance);
+                    ui.text(
+                        Face::SemiBold,
+                        10.4,
+                        cx + 42.0,
+                        ry + 7.0,
+                        if wp.enabled { text_c } else { muted_c },
+                        &name_preview,
+                    );
+                    ui.text(Face::Regular, 8.5, cx + 42.0, ry + 27.0, muted_c, &sub_line);
+
+                    // Action buttons: ON/OFF, Col, TP, Del
+                    let vis_r = [cx + cw - 154.0, ry + 12.0, 36.0, 26.0];
+                    ui.rounded(
+                        vis_r[0],
+                        vis_r[1],
+                        vis_r[2],
+                        vis_r[3],
+                        7.0,
+                        if wp.enabled { card_sel } else { sidebar_bg },
+                    );
+                    ui.border(
+                        vis_r[0],
+                        vis_r[1],
+                        vis_r[2],
+                        vis_r[3],
+                        7.0,
+                        if wp.enabled { accent } else { border_c },
+                    );
+                    ui.centered_fit(
+                        Face::SemiBold,
+                        8.8,
+                        vis_r,
+                        if wp.enabled { accent_hi } else { muted_c },
+                        if wp.enabled { "ON" } else { "OFF" },
+                    );
+
+                    let col_r = [cx + cw - 114.0, ry + 12.0, 34.0, 26.0];
+                    ui.rounded(col_r[0], col_r[1], col_r[2], col_r[3], 7.0, sidebar_bg);
+                    ui.border(col_r[0], col_r[1], col_r[2], col_r[3], 7.0, swatch_c);
+                    ui.centered_fit(Face::SemiBold, 8.8, col_r, text_c, "Col");
+
+                    let tp_r = [cx + cw - 76.0, ry + 12.0, 32.0, 26.0];
+                    ui.rounded(tp_r[0], tp_r[1], tp_r[2], tp_r[3], 7.0, sidebar_bg);
+                    ui.border(tp_r[0], tp_r[1], tp_r[2], tp_r[3], 7.0, border_c);
+                    ui.centered_fit(Face::SemiBold, 8.8, tp_r, text_c, "TP");
+
+                    let del_r = [cx + cw - 40.0, ry + 12.0, 32.0, 26.0];
+                    ui.rounded(
+                        del_r[0],
+                        del_r[1],
+                        del_r[2],
+                        del_r[3],
+                        7.0,
+                        color::with_alpha(danger_c, 0.22),
+                    );
+                    ui.border(del_r[0], del_r[1], del_r[2], del_r[3], 7.0, danger_c);
+                    ui.centered_fit(Face::SemiBold, 8.8, del_r, danger_c, "Del");
                 }
             }
         }

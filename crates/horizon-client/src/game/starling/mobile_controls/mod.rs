@@ -893,6 +893,29 @@ impl Game<'_> {
             }
             return;
         }
+        if name == "action:starling.waypoints" {
+            if down {
+                self.open_waypoints_hub();
+            }
+            return;
+        }
+        if name == "action:starling.add_waypoint" {
+            if down {
+                if let Some(wp) = self.quick_add_waypoint_here(String::new(), None, None) {
+                    self.system_message(horizon_client::text::Text::literal(format!(
+                        "[Waypoints] Added '{}' at {} {} {}",
+                        wp.name, wp.x, wp.y, wp.z
+                    )));
+                }
+            }
+            return;
+        }
+        if name == "action:starling.minimap" {
+            if down {
+                self.toggle_waypoints_minimap();
+            }
+            return;
+        }
         if let Some(macro_id) = name.strip_prefix("macro:") {
             if down {
                 self.trigger_macro(macro_id);
@@ -1401,6 +1424,7 @@ impl Game<'_> {
         let p = area.local_point([t.location.x as f32, t.location.y as f32], b.scale);
         if self.mobile.ui.floating_menu {
             self.sync_macro_ui();
+            self.sync_waypoints_ui();
         }
         let hub_before = self.mobile.ui.hub_state();
         if !self.mobile.ui.owns_relative(t.id)
@@ -1416,6 +1440,7 @@ impl Game<'_> {
         {
             if self.mobile.ui.floating_menu && !hub_before.1 {
                 self.sync_macro_ui();
+                self.sync_waypoints_ui();
             }
             use horizon_client::android_control_ui::InGameMenuAction;
             self.mobile.controls.clear();
@@ -1810,6 +1835,42 @@ impl Game<'_> {
                 InGameMenuAction::SendCustomInput(token) => {
                     self.android_sync_pointer();
                     self.android_custom_token_tap(&token);
+                }
+                InGameMenuAction::ToggleWaypointsEnabled => {
+                    self.toggle_waypoints_master();
+                }
+                InGameMenuAction::ToggleWaypointsMinimap => {
+                    self.toggle_waypoints_minimap();
+                }
+                InGameMenuAction::ToggleWaypointsInWorld => {
+                    self.toggle_waypoints_in_world();
+                }
+                InGameMenuAction::ToggleWaypointsAutoDeath => {
+                    self.toggle_waypoints_auto_death();
+                }
+                InGameMenuAction::ToggleWaypointsNetherLink => {
+                    self.toggle_waypoints_nether_link();
+                }
+                InGameMenuAction::QuickAddWaypointHere => {
+                    if let Some(wp) = self.quick_add_waypoint_here(String::new(), None, None) {
+                        self.system_message(horizon_client::text::Text::literal(format!(
+                            "[Waypoints] Added '{}' at {} {} {} (use /wp add <name> for custom names)",
+                            wp.name, wp.x, wp.y, wp.z
+                        )));
+                    }
+                }
+                InGameMenuAction::ToggleWaypoint(id) => {
+                    self.toggle_waypoint_enabled(&id);
+                }
+                InGameMenuAction::CycleWaypointColor(id) => {
+                    self.cycle_waypoint_color(&id);
+                }
+                InGameMenuAction::TeleportWaypoint(id) => {
+                    self.mobile.ui.floating_menu = false;
+                    self.teleport_to_waypoint(&id);
+                }
+                InGameMenuAction::DeleteWaypoint(id) => {
+                    self.delete_waypoint(&id);
                 }
             }
             // Hub actions edit the live controls while Options edits its copy.

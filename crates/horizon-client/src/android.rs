@@ -674,6 +674,7 @@ const PLAYER_FILES: &[&str] = &[
     "horizon-player.txt",
     "horizon.txt",
     "horizon-macros.json",
+    "waypoints.json",
     "mangabook",
     "touch-layout.json",
     "options.txt",

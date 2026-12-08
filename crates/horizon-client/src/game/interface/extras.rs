@@ -10,6 +10,8 @@ pub(in crate::game) mod mouse_tweaks;
 mod reconnect;
 #[path = "extras/sorting.rs"]
 mod sorting;
+#[path = "extras/waypoints.rs"]
+pub(in crate::game) mod waypoints;
 
 use super::{Dim, Game, Screen};
 use horizon_client::{
@@ -43,6 +45,8 @@ pub(super) struct ExtrasState {
     pub(super) macro_runner: MacroRunner,
     /// Integrated Mag Book HD reader, cloud sync, and companion protocol state.
     pub(in crate::game) magbook: magbook::MagBookGameState,
+    /// Built-in Xaero-style Waypoints & Minimap state.
+    pub(in crate::game) waypoints: waypoints::WaypointsGameState,
 }
 /// CPU time the minimap's tiles may take per frame.
 const MINIMAP_BUDGET: Duration = Duration::from_micros(300);
@@ -76,6 +80,7 @@ impl Game<'_> {
             self.extras.mouse = [false; 2];
         }
         self.tick_magbook();
+        self.tick_starling_waypoints();
         if self.title.is_some() || self.player.is_none() {
             if self.extras.macro_runner.stop_all() {
                 self.sync_macro_ui();
@@ -340,6 +345,11 @@ impl Game<'_> {
             self.handle_magbook_command(rest_args);
             return true;
         }
+        if cmd.eq_ignore_ascii_case("wp") || cmd.eq_ignore_ascii_case("waypoints") {
+            let rest_args = rest[cmd.len()..].trim();
+            self.handle_waypoints_command(rest_args);
+            return true;
+        }
         if !cmd.eq_ignore_ascii_case("macro") && !cmd.eq_ignore_ascii_case("macros") {
             return false;
         }
@@ -456,9 +466,10 @@ impl Game<'_> {
         };
         Some((m.corner, m.size, view))
     }
-    /// The minimap shown: a native mod's (`native_minimap`).
+    /// The minimap shown: a native mod's (`native_minimap`), else the built-in Waypoints minimap.
     fn minimap_wanted(&self) -> Option<mod_api::Minimap> {
         self.native_minimap_now()
+            .or_else(|| self.waypoints_minimap_spec())
     }
     /// Refresh the minimap's tiles within the frame budget, recompose its
     /// image when the view or a tile changed, and queue the upload.
@@ -537,18 +548,23 @@ impl Game<'_> {
     pub(super) fn zoom_turn_scale(&self) -> f64 {
         self.zoom_now().2
     }
-    /// The minimap and mods' corner panels, in the HUD layer (hidden with F1
+    /// The minimap, 3D waypoints, and mods' corner panels, in the HUD layer (hidden with F1
     /// by the caller). The top left corner gives way to the debug screen.
     pub(super) fn draw_extras(&mut self, batch: &mut HudBatch) {
+        // Draw 3D projected in-world waypoint beacons first so HUD corners sit cleanly above them.
+        self.draw_waypoints_in_world(batch);
         let map = self.minimap_shown();
         let visible = |corner| !(self.debug && corner == Corner::TopLeft);
-        let mut corners = Corners::new(batch.width, batch.height, self.effect_rows_height());
-        let atlas = &self.gui.atlas;
+        let top_right = self.effect_rows_height();
+        let mut corners = Corners::new(batch.width, batch.height, top_right);
+        let mut minimap_placed = None;
         if let Some((map_corner, map_size, view)) = map
             && visible(map_corner)
             && !self.extras.minimap.image.is_empty()
-            && let Some(image) = atlas.sprites.get(MINIMAP_SPRITE).copied()
+            && let Some(image) = self.gui.atlas.sprites.get(MINIMAP_SPRITE).copied()
         {
+            let (map_x, map_y) = Corners::new(batch.width, batch.height, top_right)
+                .place(map_corner, map_size, map_size);
             let (arrow, north) = if view.rotate {
                 (0.0, Some(view.north()))
             } else {
@@ -561,7 +577,19 @@ impl Game<'_> {
                 arrow,
                 north,
             };
-            extras_hud::draw_minimap(batch, atlas, &mut corners, &look);
+            extras_hud::draw_minimap(batch, &self.gui.atlas, &mut corners, &look);
+            minimap_placed = Some((map_corner, map_x, map_y, map_size, view));
+        }
+        if let Some((map_corner, map_x, map_y, map_size, view)) = minimap_placed {
+            self.draw_waypoints_minimap_overlay(
+                batch,
+                &mut corners,
+                map_corner,
+                map_x,
+                map_y,
+                map_size,
+                view,
+            );
         }
         self.draw_pvp_hud(batch, &mut corners);
         self.native_render_gui_post(batch, &mut corners);

@@ -353,6 +353,11 @@ pub(super) enum Action {
     ToggleViaOlderClients,
     ToggleMagBookEnabled,
     ToggleMagBookCloud,
+    ToggleWaypointsEnabled,
+    ToggleWaypointsMinimap,
+    ToggleWaypointsInWorld,
+    ToggleWaypointsAutoDeath,
+    ToggleWaypointsNetherLink,
     // Mag Book v2 launcher page, HD reader, MP4 player & live Code sandbox actions
     MagBookImportFile,
     MagBookConvertImport,
@@ -5300,7 +5305,12 @@ impl Launcher {
                 } else {
                     "Disabled"
                 };
-                let count = 16;
+                let waypoints_badge = if c.waypoints_enabled {
+                    "Enabled"
+                } else {
+                    "Disabled"
+                };
+                let count = 22;
                 let max_scroll = (count as f32 * step_y - (list_bottom - list_top)).max(0.0);
                 self.catalog.scroll = self.catalog.scroll.clamp(0.0, max_scroll);
                 self.list_view = Some([list_top, list_bottom, max_scroll]);
@@ -5315,7 +5325,46 @@ impl Launcher {
                     "Balanced Default"
                 };
 
-                let rows: [(&str, &str, SettingControl<'_>); 16] = [
+                let rows: [(&str, &str, SettingControl<'_>); 22] = [
+                    (
+                        "WAYPOINTS & MINIMAP (XAERO-STYLE)",
+                        "Built-in corner minimap, 3D waypoint beacons & death markers; toggle off to disable",
+                        SettingControl::SectionHeader(waypoints_badge, Icon::Sparkles),
+                    ),
+                    (
+                        "Enable Waypoints Mod",
+                        "Turns on the built-in Xaero-style waypoints, minimap overlay, Control Hub tab & /wp commands",
+                        SettingControl::Toggle(c.waypoints_enabled, Action::ToggleWaypointsEnabled),
+                    ),
+                    (
+                        "Show Corner Minimap",
+                        "Renders the live terrain minimap with directional waypoint pins, coordinates & dimension",
+                        SettingControl::Toggle(c.waypoints_minimap, Action::ToggleWaypointsMinimap),
+                    ),
+                    (
+                        "Show 3D In-World Beacons",
+                        "Projects colored light beams, initials badges & live distances onto your 3D world",
+                        SettingControl::Toggle(
+                            c.waypoints_in_world,
+                            Action::ToggleWaypointsInWorld,
+                        ),
+                    ),
+                    (
+                        "Auto Death Waypoints",
+                        "Automatically drops a crimson 'Latest Death' waypoint whenever you die in-game",
+                        SettingControl::Toggle(
+                            c.waypoints_auto_death,
+                            Action::ToggleWaypointsAutoDeath,
+                        ),
+                    ),
+                    (
+                        "Nether <-> Overworld 8:1 Link",
+                        "Automatically scales Overworld & Nether waypoints 8:1 across dimensions like Xaero's",
+                        SettingControl::Toggle(
+                            c.waypoints_nether_link,
+                            Action::ToggleWaypointsNetherLink,
+                        ),
+                    ),
                     (
                         "MAG BOOK (MANGA & PDF READER)",
                         "Convert .cbz, .zip, .pdf & images into HD books; disable to hide launcher tab & in-game hooks",
@@ -5848,6 +5897,63 @@ impl Launcher {
                     "Mag Book Cloud Sync enabled."
                 } else {
                     "Mag Book Cloud Sync disabled (local library only)."
+                }
+                .into();
+            }
+            Some(Action::ToggleWaypointsEnabled) => {
+                self.catalog.config.waypoints_enabled = !self.catalog.config.waypoints_enabled;
+                self.catalog.config.save(&self.home)?;
+                self.catalog.config.apply_experimental_to_game(&self.home);
+                self.catalog.status = if self.catalog.config.waypoints_enabled {
+                    "Waypoints & Minimap mod enabled."
+                } else {
+                    "Waypoints & Minimap mod disabled."
+                }
+                .into();
+            }
+            Some(Action::ToggleWaypointsMinimap) => {
+                self.catalog.config.waypoints_minimap = !self.catalog.config.waypoints_minimap;
+                self.catalog.config.save(&self.home)?;
+                self.catalog.config.apply_experimental_to_game(&self.home);
+                self.catalog.status = if self.catalog.config.waypoints_minimap {
+                    "Corner Minimap enabled."
+                } else {
+                    "Corner Minimap hidden."
+                }
+                .into();
+            }
+            Some(Action::ToggleWaypointsInWorld) => {
+                self.catalog.config.waypoints_in_world = !self.catalog.config.waypoints_in_world;
+                self.catalog.config.save(&self.home)?;
+                self.catalog.config.apply_experimental_to_game(&self.home);
+                self.catalog.status = if self.catalog.config.waypoints_in_world {
+                    "3D In-World Waypoint Beacons enabled."
+                } else {
+                    "3D In-World Waypoint Beacons hidden."
+                }
+                .into();
+            }
+            Some(Action::ToggleWaypointsAutoDeath) => {
+                self.catalog.config.waypoints_auto_death =
+                    !self.catalog.config.waypoints_auto_death;
+                self.catalog.config.save(&self.home)?;
+                self.catalog.config.apply_experimental_to_game(&self.home);
+                self.catalog.status = if self.catalog.config.waypoints_auto_death {
+                    "Auto Death Waypoints enabled."
+                } else {
+                    "Auto Death Waypoints disabled."
+                }
+                .into();
+            }
+            Some(Action::ToggleWaypointsNetherLink) => {
+                self.catalog.config.waypoints_nether_link =
+                    !self.catalog.config.waypoints_nether_link;
+                self.catalog.config.save(&self.home)?;
+                self.catalog.config.apply_experimental_to_game(&self.home);
+                self.catalog.status = if self.catalog.config.waypoints_nether_link {
+                    "Nether <-> Overworld 8:1 waypoint link enabled."
+                } else {
+                    "Nether <-> Overworld 8:1 waypoint link disabled."
                 }
                 .into();
             }

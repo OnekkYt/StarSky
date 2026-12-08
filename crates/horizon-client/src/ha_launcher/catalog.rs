@@ -129,6 +129,16 @@ pub struct Config {
     pub magbook_enabled: bool,
     #[serde(default = "default_true")]
     pub magbook_cloud_enabled: bool,
+    #[serde(default = "default_true")]
+    pub waypoints_enabled: bool,
+    #[serde(default = "default_true")]
+    pub waypoints_minimap: bool,
+    #[serde(default = "default_true")]
+    pub waypoints_in_world: bool,
+    #[serde(default = "default_true")]
+    pub waypoints_auto_death: bool,
+    #[serde(default = "default_true")]
+    pub waypoints_nether_link: bool,
     #[serde(default)]
     pub disable_launcher_animations: bool,
     #[serde(default)]
@@ -292,6 +302,30 @@ impl Config {
         if value.get("magbook_cloud_enabled").is_none() {
             config.magbook_cloud_enabled = crate::magbook::load_cloud_config(&game).cloud_enabled;
         }
+        let wp_cfg = crate::waypoints::load_config(&game);
+        if crate::waypoints::saved_enabled_in(&game).is_some() {
+            config.waypoints_enabled = wp_cfg.enabled;
+            config.waypoints_minimap = wp_cfg.minimap;
+            config.waypoints_in_world = wp_cfg.in_world;
+            config.waypoints_auto_death = wp_cfg.auto_death;
+            config.waypoints_nether_link = wp_cfg.nether_link;
+        } else {
+            if value.get("waypoints_enabled").is_none() {
+                config.waypoints_enabled = wp_cfg.enabled;
+            }
+            if value.get("waypoints_minimap").is_none() {
+                config.waypoints_minimap = wp_cfg.minimap;
+            }
+            if value.get("waypoints_in_world").is_none() {
+                config.waypoints_in_world = wp_cfg.in_world;
+            }
+            if value.get("waypoints_auto_death").is_none() {
+                config.waypoints_auto_death = wp_cfg.auto_death;
+            }
+            if value.get("waypoints_nether_link").is_none() {
+                config.waypoints_nether_link = wp_cfg.nether_link;
+            }
+        }
         config
     }
     pub fn save(&self, home: &Path) -> Result<(), String> {
@@ -444,6 +478,16 @@ impl Config {
         crate::via::set_accept_older_clients_in(&game, self.via_accept_older_clients);
         crate::magbook::set_enabled_in(&game, self.magbook_enabled);
         crate::magbook::set_cloud_enabled(&game, self.magbook_cloud_enabled);
+        crate::waypoints::save_config(
+            &game,
+            crate::waypoints::WaypointsConfig {
+                enabled: self.waypoints_enabled,
+                minimap: self.waypoints_minimap,
+                in_world: self.waypoints_in_world,
+                auto_death: self.waypoints_auto_death,
+                nether_link: self.waypoints_nether_link,
+            },
+        );
     }
 }
 #[derive(Clone, Copy, PartialEq)]
